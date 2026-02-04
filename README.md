@@ -301,24 +301,6 @@ VITE_API_BASE_URL=/api
 
 ---
 
-## 🤝 贡献指南
-
-欢迎贡献代码！请遵循以下步骤：
-
-1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-### 开发规范
-
-- **后端**: 遵循 PEP 8 代码风格，使用类型提示
-- **前端**: 使用 Vue 3 Composition API 和 `<script setup>` 语法
-- **提交**: 使用清晰的提交信息
-
----
-
 ## 📝 更新日志
 
 ### v1.0.0 (当前版本)
@@ -362,11 +344,6 @@ pip install git+https://github.com/NicolasHug/Surprise.git
 
 ---
 
-## 📄 许可证
-
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件
-
----
 
 ## 📮 联系方式
 
@@ -382,6 +359,6 @@ pip install git+https://github.com/NicolasHug/Surprise.git
 
 **如果这个项目对你有帮助，请给个 ⭐ Star 支持一下！**
 
-Made with ❤️ by [Your Name]
+Made with ❤️ by ^ ^
 
 </div>
