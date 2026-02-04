@@ -1,0 +1,179 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { ratingsApi } from '@/api/ratings'
+import { behaviorApi } from '@/api/behavior'
+import { recommendationsApi } from '@/api/recommendations'
+import { userApi } from '@/api/user'
+import { useAuthStore } from './auth'
+
+export const useUserStore = defineStore('user', () => {
+  const authStore = useAuthStore()
+  const myRatings = ref([])
+  const behaviors = ref([])
+  const stats = ref(null)
+  const recommendations = ref([])
+  const loading = ref(false)
+
+  // Fetch my ratings
+  const fetchMyRatings = async () => {
+    loading.value = true
+    try {
+      const response = await ratingsApi.getMyRatings()
+      myRatings.value = response.data?.items || []
+    } catch (error) {
+      console.error('Failed to fetch my ratings:', error)
+      myRatings.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Fetch behavior history
+  const fetchBehaviors = async (behaviorType, page = 1) => {
+    loading.value = true
+    try {
+      const params = { page, page_size: 100 } // 增加page_size以获取更多数据用于去重
+      if (behaviorType) {
+        params.behavior_type = behaviorType
+      }
+      const response = await behaviorApi.getBehaviors(params)
+      // 去重：按电影ID去重，保留最新的记录
+      const items = response.data.items || []
+      const movieMap = new Map()
+      items.forEach(item => {
+        const existing = movieMap.get(item.movie_id)
+        if (!existing || new Date(item.create_time) > new Date(existing.create_time)) {
+          movieMap.set(item.movie_id, item)
+        }
+      })
+      // 转换回数组并按时间倒序排序
+      behaviors.value = Array.from(movieMap.values()).sort((a, b) =>
+        new Date(b.create_time) - new Date(a.create_time)
+      )
+      return response.data
+    } catch (error) {
+      console.error('Failed to fetch behaviors:', error)
+      return null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Fetch behavior stats
+  const fetchStats = async () => {
+    try {
+      const response = await behaviorApi.getStats()
+      stats.value = response.data
+    } catch (error) {
+      console.error('Failed to fetch stats:', error)
+    }
+  }
+
+  // Fetch recommendations
+  const fetchRecommendations = async (limit = 20) => {
+    loading.value = true
+    try {
+      const response = await recommendationsApi.getRecommendations({ limit })
+      recommendations.value = response.data
+      return response.data
+    } catch (error) {
+      console.error('Failed to fetch recommendations:', error)
+      return []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Track behavior
+  const trackBehavior = async (movieId, behaviorType) => {
+    try {
+      await behaviorApi.createBehavior({
+        movie_id: movieId,
+        behavior_type: behaviorType
+      })
+    } catch (error) {
+      console.error('Failed to track behavior:', error)
+    }
+  }
+
+  // Cancel behavior
+  const cancelBehavior = async (movieId, behaviorType) => {
+    try {
+      await behaviorApi.deleteBehavior(movieId, behaviorType)
+    } catch (error) {
+      console.error('Failed to cancel behavior:', error)
+    }
+  }
+
+  // Update profile
+  const updateProfile = async (data) => {
+    loading.value = true
+    try {
+      const response = await userApi.updateProfile(data)
+      authStore.user = response.data
+      localStorage.setItem('user', JSON.stringify(response.data))
+      return true
+    } catch (error) {
+      console.error('Failed to update profile:', error)
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Update password
+  const updatePassword = async (data) => {
+    loading.value = true
+    try {
+      await userApi.updatePassword(data)
+      return true
+    } catch (error) {
+      console.error('Failed to update password:', error)
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Upload avatar
+  const uploadAvatar = async (file) => {
+    loading.value = true
+    try {
+      const response = await userApi.uploadAvatar(file)
+      authStore.user = response.data.user
+      localStorage.setItem('user', JSON.stringify(response.data.user))
+      return response.data.url
+    } catch (error) {
+      console.error('Failed to upload avatar:', error)
+      return null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Reset state
+  const reset = () => {
+    myRatings.value = []
+    behaviors.value = []
+    stats.value = null
+    recommendations.value = []
+  }
+
+  return {
+    myRatings,
+    behaviors,
+    stats,
+    recommendations,
+    loading,
+    fetchMyRatings,
+    fetchBehaviors,
+    fetchStats,
+    fetchRecommendations,
+    trackBehavior,
+    cancelBehavior,
+    updateProfile,
+    updatePassword,
+    uploadAvatar,
+    reset
+  }
+})

@@ -1,0 +1,322 @@
+/**
+ * Dark Cinema Theme - Main Theme Styles
+ * 影院暗色主题 - 主题样式
+ */
+
+/* ==================== 全局重置 ==================== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* ==================== 滚动条样式 ==================== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cinema-dark);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--cinema-silver);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--cinema-dark);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-muted);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cinema-silver) var(--cinema-dark);
+}
+
+/* ==================== 选中状态 ==================== */
+::selection {
+  background: var(--gold-primary);
+  color: var(--cinema-black);
+}
+
+::-moz-selection {
+  background: var(--gold-primary);
+  color: var(--cinema-black);
+}
+
+/* ==================== 链接样式 ==================== */
+a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color var(--transition-base);
+}
+
+a:hover {
+  color: var(--text-gold);
+}
+
+/* ==================== 按钮基础样式 ==================== */
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+}
+
+/* ==================== 输入框样式 ==================== */
+input,
+textarea,
+select {
+  font-family: var(--font-body);
+  background: var(--cinema-gray);
+  color: var(--text-primary);
+  border: 1px solid var(--cinema-silver);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  transition: all var(--transition-base);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--gold-primary);
+  box-shadow: var(--glow-gold);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+}
+
+/* ==================== 图片样式 ==================== */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ==================== 卡片基础样式 ==================== */
+.card {
+  background: var(--cinema-gray);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-card);
+  transition: all var(--transition-base);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+/* ==================== 徽章样式 ==================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--gold-primary);
+  color: var(--cinema-black);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ==================== 分隔线 ==================== */
+.divider {
+  height: 1px;
+  background: var(--cinema-silver);
+  margin: var(--space-lg) 0;
+}
+
+/* ==================== 工具类 ==================== */
+.text-gold {
+  color: var(--text-gold) !important;
+}
+
+.text-gold-gradient {
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.bg-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.border-gold {
+  border: 1px solid var(--gold-primary);
+}
+
+.glow-gold {
+  box-shadow: var(--glow-gold);
+}
+
+/* ==================== 加载动画 ==================== */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--cinema-silver);
+  border-top-color: var(--gold-primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+/* ==================== 脉冲动画 ==================== */
+@keyframes pulse-gold {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(212, 175, 55, 0.6);
+  }
+}
+
+.pulse-gold {
+  animation: pulse-gold 2s ease-in-out infinite;
+}
+
+/* ==================== 光扫动画 ==================== */
+@keyframes light-sweep {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.light-sweep {
+  background: var(--gradient-gold-shimmer);
+  background-size: var(--gold-shimmer-size) 100%;
+  animation: light-sweep 3s ease-in-out infinite;
+}
+
+/* ==================== 淡入动画 ==================== */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fade-in var(--transition-slow) ease-out;
+}
+
+/* ==================== Element Plus 暗色主题覆盖 ==================== */
+.el-card {
+  background: var(--cinema-gray) !important;
+  border: 1px solid var(--cinema-silver) !important;
+  color: var(--text-primary) !important;
+}
+
+.el-card__body {
+  color: var(--text-primary) !important;
+}
+
+/* 按钮 */
+.el-button {
+  border-radius: var(--radius-md) !important;
+  font-weight: 500 !important;
+  transition: all var(--transition-base) !important;
+}
+
+.el-button--primary {
+  background: var(--gold-primary) !important;
+  border-color: var(--gold-primary) !important;
+  color: var(--cinema-black) !important;
+}
+
+.el-button--primary:hover {
+  background: var(--gold-bright) !important;
+  border-color: var(--gold-bright) !important;
+  box-shadow: var(--glow-gold) !important;
+}
+
+/* 输入框 */
+.el-input__wrapper {
+  background: var(--cinema-gray) !important;
+  border: 1px solid var(--cinema-silver) !important;
+  box-shadow: none !important;
+}
+
+.el-input__wrapper:hover {
+  border-color: var(--gold-muted) !important;
+}
+
+.el-input__wrapper.is-focus {
+  border-color: var(--gold-primary) !important;
+  box-shadow: var(--glow-gold) !important;
+}
+
+.el-input__inner {
+  color: var(--text-primary) !important;
+}
+
+/* 下拉菜单 */
+.el-dropdown-menu {
+  background: var(--cinema-gray) !important;
+  border: 1px solid var(--cinema-silver) !important;
+}
+
+.el-dropdown-menu__item {
+  color: var(--text-primary) !important;
+}
+
+.el-dropdown-menu__item:hover {
+  background: var(--cinema-charcoal) !important;
+  color: var(--text-gold) !important;
+}
+
+/* 空状态 */
+.el-empty {
+  --el-empty-description-color: var(--text-muted);
+}
+
+.el-empty__description p {
+  color: var(--text-muted) !important;
+}
+
+/* 消息提示 */
+.el-message {
+  background: var(--cinema-gray) !important;
+  border: 1px solid var(--cinema-silver) !important;
+  color: var(--text-primary) !important;
+}
+
+/* 对话框 */
+.el-dialog {
+  background: var(--cinema-gray) !important;
+  border: 1px solid var(--gold-primary) !important;
+}
+
+.el-dialog__title {
+  color: var(--text-primary) !important;
+}
+
+.el-dialog__body {
+  color: var(--text-secondary) !important;
+}
+
+/* 头像 */
+.el-avatar {
+  background: var(--gold-primary) !important;
+  color: var(--cinema-black) !important;
+}

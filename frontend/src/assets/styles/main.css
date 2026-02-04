@@ -1,0 +1,122 @@
+/**
+ * Movie Recommendation System - Main Styles
+ * 电影推荐系统 - 主样式文件
+ */
+
+/* Import theme variables and styles */
+@import './variables.css';
+@import './theme.css';
+@import './animations.css';
+
+/* ==================== 全局基础样式 ==================== */
+body {
+  font-family: var(--font-body);
+  background: var(--cinema-black);
+  color: var(--text-primary);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* 背景渐变 */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--gradient-dark);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ==================== 工具类 ==================== */
+.text-center {
+  text-align: center;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.mt-8 { margin-top: var(--space-sm); }
+.mt-16 { margin-top: var(--space-md); }
+.mt-24 { margin-top: var(--space-lg); }
+.mt-32 { margin-top: var(--space-xl); }
+
+.mb-8 { margin-bottom: var(--space-sm); }
+.mb-16 { margin-bottom: var(--space-md); }
+.mb-24 { margin-bottom: var(--space-lg); }
+.mb-32 { margin-bottom: var(--space-xl); }
+
+.p-8 { padding: var(--space-sm); }
+.p-16 { padding: var(--space-md); }
+.p-24 { padding: var(--space-lg); }
+.p-32 { padding: var(--space-xl); }
+
+.flex { display: flex; }
+.flex-center { display: flex; justify-content: center; align-items: center; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.flex-col { display: flex; flex-direction: column; }
+.grid { display: grid; }
+
+/* ==================== 加载状态 ==================== */
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+}
+
+.loading-container .loading-spinner {
+  width: 48px;
+  height: 48px;
+}
+
+/* ==================== 自定义 Element Plus 覆盖 ==================== */
+.el-button--text {
+  color: var(--text-gold) !important;
+}
+
+.el-button--text:hover {
+  color: var(--text-gold-bright) !important;
+}
+
+/* 标签样式 */
+.el-tag {
+  background: var(--cinema-charcoal) !important;
+  border-color: var(--gold-primary) !important;
+  color: var(--text-gold) !important;
+}
+
+/* 评分星星颜色 */
+/* .el-rate__icon {
+  color: var(--gold-primary) !important;
+} */
+
+/* 分页器 */
+.el-pagination {
+  --el-pagination-button-bg-color: var(--cinema-gray) !important;
+  --el-pagination-button-color: var(--text-primary) !important;
+  --el-pagination-hover-color: var(--gold-primary) !important;
+}
+
+.el-pagination button {
+  background: var(--cinema-gray) !important;
+  color: var(--text-primary) !important;
+}
+
+.el-pagination button:hover {
+  color: var(--gold-primary) !important;
+}
+
+.el-pager li.is-active {
+  background: var(--gold-primary) !important;
+  color: var(--cinema-black) !important;
+}

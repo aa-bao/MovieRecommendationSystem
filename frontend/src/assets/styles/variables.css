@@ -1,0 +1,95 @@
+/**
+ * Dark Cinema Theme - CSS Variables
+ * 影院暗色主题 - CSS 变量定义
+ */
+
+:root {
+  /* ==================== 主色调系统 ==================== */
+  --cinema-black: #0a0a0a;         /* 深邃黑 - 主背景 */
+  --cinema-dark: #141414;          /* 影院黑 - 次级背景 */
+  --cinema-gray: #1f1f1f;          /* 界面灰 - 卡片/容器 */
+  --cinema-silver: #2a2a2a;        /* 银灰 - 边框/分隔 */
+  --cinema-charcoal: #1a1a1a;      /* 炭黑 - 悬停背景 */
+
+  /* ==================== 金色点缀系统 ==================== */
+  --gold-primary: #d4af37;         /* 主金色 - 强调 */
+  --gold-bright: #f4e4a6;          /* 亮金 - 高光 */
+  --gold-muted: #8a7325;           /* 暗金 - 次级强调 */
+  --gold-dark: #5c4a1a;            /* 深金 - 边框 */
+
+  /* ==================== 文字层次 ==================== */
+  --text-primary: #e8e8e8;         /* 主文字 */
+  --text-secondary: #a8a8a8;       /* 次要文字 */
+  --text-muted: #666666;           /* 辅助文字 */
+  --text-gold: #d4af37;            /* 金色强调文字 */
+  --text-gold-bright: #f4e4a6;     /* 亮金文字 */
+
+  /* ==================== 视觉特效 ==================== */
+  --shadow-glow: 0 0 30px rgba(212, 175, 55, 0.15);
+  --shadow-glow-strong: 0 0 40px rgba(212, 175, 55, 0.3);
+  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-card-hover: 0 12px 48px rgba(0, 0, 0, 0.8);
+  --glow-gold: 0 0 20px rgba(212, 175, 55, 0.4);
+  --glow-gold-strong: 0 0 30px rgba(212, 175, 55, 0.6);
+
+  /* ==================== 渐变定义 ==================== */
+  --gradient-gold: linear-gradient(135deg, #d4af37 0%, #f4e4a6 50%, #d4af37 100%);
+  --gradient-gold-shimmer: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.3), transparent);
+  --gradient-dark: radial-gradient(ellipse at top, #1a1a1a 0%, #0a0a0a 100%);
+  --gradient-card: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, #1a1a1a 50%, #1a1a1a 100%);
+  --gradient-overlay: linear-gradient(to bottom, transparent 0%, rgba(10, 10, 10, 0.8) 100%);
+
+  /* ==================== 字体系统 ==================== */
+  --font-display: 'Playfair Display', 'Cinzel', 'Bodoni Moda', serif;
+  --font-body: 'Outfit', 'Manrope', 'Montserrat', sans-serif;
+  --font-accent: 'Cormorant Garamond', serif;
+
+  /* ==================== 字体大小 ==================== */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 64px;
+
+  /* ==================== 间距系统 ==================== */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 40px;
+  --space-3xl: 48px;
+  --space-4xl: 64px;
+
+  /* ==================== 边框半径 ==================== */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  /* ==================== 过渡动画 ==================== */
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.3s ease;
+  --transition-slow: 0.5s ease;
+  --transition-smooth: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ==================== 层级 ==================== */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+
+  /* ==================== 特殊效果 ==================== */
+  --glass-bg: rgba(20, 20, 20, 0.8);
+  --glass-border: rgba(212, 175, 55, 0.2);
+  --gold-shimmer-size: 200%;
+}
