@@ -4,9 +4,14 @@ FastAPI 应用程序入口点。
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 
 from app.config import settings
+from app.services.training import train_model
 
+# 创建调度器实例
+scheduler = AsyncIOScheduler()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -24,10 +29,21 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"警告: SVD 模型加载失败: {e}")
 
+    # 启动定时任务调度器
+    try:
+        # 添加每日 00:00 执行模型训练的任务
+        scheduler.add_job(train_model, CronTrigger(hour=0, minute=0), id="train_model_daily")
+        scheduler.start()
+        print("定时任务调度器已启动: 每日 00:00 自动训练模型")
+    except Exception as e:
+        print(f"定时任务调度器启动失败: {e}")
+
     yield
 
     # 关闭
     print("正在关闭...")
+    scheduler.shutdown()
+
 
 
 # 创建 FastAPI 应用

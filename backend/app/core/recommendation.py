@@ -38,13 +38,16 @@ class RecommendationEngine:
 
     async def initialize(self) -> None:
         """从磁盘加载 SVD 模型。"""
-        if self._loaded:
-            return
+        # 如果强制重载或者尚未加载
+        if not self._loaded:
+            await self.reload_model()
 
+    async def reload_model(self) -> None:
+        """重新加载模型（用于初始化或模型更新后）。"""
         if not SURPRISE_AVAILABLE:
             print("警告: scikit-surprise 未安装，个性化推荐功能不可用")
             print("请使用 Python 3.11 或更早版本，或运行: pip install scikit-surprise")
-            self._loaded = True  # 标记为已加载，避免重复警告
+            self._loaded = True
             return
 
         if not os.path.exists(self.model_path):
