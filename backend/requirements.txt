@@ -22,7 +22,10 @@ bcrypt>=4.0.0
 # 数据处理
 pandas>=2.1.4
 numpy>=1.26.4
-# scikit-surprise>=1.1.3  # Python 3.13 构建失败，暂时注释。推荐系统将回退到热门推荐模式。
+# scikit-surprise>=1.1.3
+scikit-learn>=1.3.0
+torch>=2.0.0
+scipy>=1.11.0
 pymysql>=1.1.0
 
 # 工具
@@ -36,3 +39,10 @@ httpx>=0.26.0
 
 # 图片
 Pillow
+
+# GBDT/XGBoost 增强
+lightgbm>=4.0.0
+catboost>=1.2.0
+optuna>=3.5.0
+optuna-integration[xgboost]>=3.5.0
+xgboost>=3.0.0

@@ -1,112 +1,117 @@
 """
 推荐引擎。
-加载 SVD 模型并生成个性化推荐。
+加载 PyTorch SVD 模型并生成个性化推荐。
 """
 import os
-from typing import List, Optional
+import pickle
+import torch
+import torch.nn as nn
+from typing import List, Optional, Tuple
 
-# surprise 是可选依赖
-try:
-    from surprise import dump
-    SURPRISE_AVAILABLE = True
-except ImportError:
-    SURPRISE_AVAILABLE = False
-    dump = None
-
-from sqlalchemy import select, and_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.movie import Movie
 from app.models.rating import Rating
-from app.models.recommendation import Recommendation
 from app.schemas.recommendation import RecommendationResponse
 
+# 定义矩阵分解模型 (必须与训练脚本一致)
+class MatrixFactorization(nn.Module):
+    def __init__(self, num_users, num_items, emb_size=100):
+        super(MatrixFactorization, self).__init__()
+        self.user_emb = nn.Embedding(num_users, emb_size)
+        self.item_emb = nn.Embedding(num_items, emb_size)
+        
+        # 偏置项 (Bias terms)
+        self.user_bias = nn.Embedding(num_users, 1)
+        self.item_bias = nn.Embedding(num_items, 1)
+        
+        # 初始化权重 (有助于收敛)
+        self.user_emb.weight.data.uniform_(0, 0.05)
+        self.item_emb.weight.data.uniform_(0, 0.05)
+        self.user_bias.weight.data.uniform_(-0.01, 0.01)
+        self.item_bias.weight.data.uniform_(-0.01, 0.01)
+        
+    def forward(self, u, v):
+        U = self.user_emb(u)
+        V = self.item_emb(v)
+        
+        b_u = self.user_bias(u).squeeze()
+        b_v = self.item_bias(v).squeeze()
+        
+        # 预测评分 = 用户向量 * 电影向量 + 用户偏置 + 电影偏置
+        return (U * V).sum(1) + b_u + b_v
 
 class RecommendationEngine:
     """
-    基于 SVD 的推荐引擎。
-
-    处理 SVD 模型加载和个性化推荐生成。
-    支持冷启动场景，回退到热门电影推荐。
+    基于 PyTorch MatrixFactorization 的推荐引擎。
     """
 
-    def __init__(self, model_path: str):
+    def __init__(self, model_path: str, encoders_path: str):
         self.model_path = model_path
+        self.encoders_path = encoders_path
         self.model = None
+        self.user_encoder = None
+        self.movie_encoder = None
         self._loaded = False
+        self.device = torch.device("cpu") # 推理通常在 CPU 上进行
 
     async def initialize(self) -> None:
-        """从磁盘加载 SVD 模型。"""
-        # 如果强制重载或者尚未加载
+        """从磁盘加载模型和编码器。"""
         if not self._loaded:
             await self.reload_model()
 
     async def reload_model(self) -> None:
-        """重新加载模型（用于初始化或模型更新后）。"""
-        if not SURPRISE_AVAILABLE:
-            print("警告: scikit-surprise 未安装，个性化推荐功能不可用")
-            print("请使用 Python 3.11 或更早版本，或运行: pip install scikit-surprise")
-            self._loaded = True
-            return
+        """重新加载模型。"""
+        if not os.path.exists(self.model_path) or not os.path.exists(self.encoders_path):
+            print(f"警告: 模型文件未找到 ({self.model_path} 或 {self.encoders_path})")
+            # 尝试使用绝对路径查找 (如果相对路径失败)
+            abs_model_path = os.path.abspath(self.model_path)
+            abs_encoders_path = os.path.abspath(self.encoders_path)
+            print(f"尝试绝对路径: {abs_model_path}")
+            
+            if os.path.exists(abs_model_path) and os.path.exists(abs_encoders_path):
+                 self.model_path = abs_model_path
+                 self.encoders_path = abs_encoders_path
+            else:
+                self._loaded = True # 标记为已尝试加载
+                return
 
-        if not os.path.exists(self.model_path):
-            print(f"警告: SVD 模型未找到: {self.model_path}")
-            self._loaded = True
-            return
-
-        print(f"正在从 {self.model_path} 加载 SVD 模型...")
+        print(f"正在加载推荐模型 from {self.model_path}...")
         try:
-            _, self.model = dump.load(self.model_path)
+            # 1. 加载编码器
+            with open(self.encoders_path, 'rb') as f:
+                encoders = pickle.load(f)
+                self.user_encoder = encoders['user_encoder']
+                self.movie_encoder = encoders['movie_encoder']
+            
+            # 2. 初始化模型结构
+            n_users = len(self.user_encoder.classes_)
+            n_items = len(self.movie_encoder.classes_)
+            
+            self.model = MatrixFactorization(n_users, n_items, emb_size=100)
+            
+            # 3. 加载模型权重
+            state_dict = torch.load(self.model_path, map_location=self.device)
+            self.model.load_state_dict(state_dict)
+            self.model.to(self.device)
+            self.model.eval() # 设置为评估模式
+            
             self._loaded = True
-            print("SVD 模型加载成功")
+            print("推荐模型加载成功")
         except Exception as e:
-            print(f"SVD 模型加载失败: {e}")
+            print(f"模型加载失败: {e}")
+            import traceback
+            traceback.print_exc()
             self._loaded = True
-
-    def _ensure_loaded(self) -> None:
-        """确保模型已加载。"""
-        if not self._loaded:
-            raise RuntimeError("SVD 模型未加载。请先调用 initialize() 方法。")
-
-    async def get_user_rating_count(self, session: AsyncSession, user_id: int) -> int:
-        """获取用户的评分数量。"""
-        stmt = select(Rating).where(Rating.user_id == user_id)
-        result = await session.execute(stmt)
-        return len(result.all())
-
-    async def get_watched_movies(self, session: AsyncSession, user_id: int) -> set[int]:
-        """获取用户已观看电影的 ID 集合。"""
-        stmt = select(Rating.movie_id).where(Rating.user_id == user_id)
-        result = await session.execute(stmt)
-        return set(row[0] for row in result.all())
-
-    async def get_all_movies(self, session: AsyncSession) -> dict[int, Movie]:
-        """获取数据库中所有电影。"""
-        stmt = select(Movie)
-        result = await session.execute(stmt)
-        movies = result.scalars().all()
-        return {movie.id: movie for movie in movies}
 
     async def get_popular_movies(
         self,
         session: AsyncSession,
         limit: int = 10,
     ) -> List[RecommendationResponse]:
-        """
-        获取热门电影用于冷启动用户。
-
-        返回按平均评分排序的电影（评分数量用于打破平局）。
-
-        参数:
-            session: 异步数据库会话
-            limit: 返回的最大推荐数量
-
-        返回:
-            推荐响应列表
-        """
-        # 获取带有平均评分数据的电影
-        # 为简单起见，我们使用 movies 表中的 avg_rating
+        """获取热门电影 (冷启动 fallback)。"""
         stmt = select(Movie).order_by(Movie.avg_rating.desc()).limit(limit)
         result = await session.execute(stmt)
         movies = result.scalars().all()
@@ -126,7 +131,6 @@ class RecommendationEngine:
                 release_year=movie.release_year,
             )
             recommendations.append(rec)
-
         return recommendations
 
     async def get_recommendations(
@@ -135,68 +139,97 @@ class RecommendationEngine:
         user_id: int,
         n: int = 10,
     ) -> List[RecommendationResponse]:
-        """
-        为用户生成个性化推荐。
-
-        参数:
-            session: 异步数据库会话
-            user_id: 用户 ID
-            n: 返回的推荐数量
-
-        返回:
-            推荐响应列表
-        """
-        # 如果 SVD 模型不可用或未加载，返回热门电影
-        if not SURPRISE_AVAILABLE or self.model is None:
+        """为用户生成个性化推荐。"""
+        # 1. 如果模型未加载，回退到热门
+        if self.model is None or self.user_encoder is None:
             return await self.get_popular_movies(session, n)
 
-        # 检查用户是否有足够的评分
-        rating_count = await self.get_user_rating_count(session, user_id)
-
-        if rating_count < settings.min_ratings_for_recommendation:
-            # 冷启动：返回热门电影
+        # 2. 检查用户是否在编码器中 (是否是老用户)
+        str_user_id = str(user_id)
+        
+        # 检查是否在 classes_ 中
+        # 注意: LabelEncoder 的 classes_ 包含所有已知标签
+        # 使用 transform 可能会抛出错误，所以先检查
+        if str_user_id not in self.user_encoder.classes_:
+            print(f"用户 {user_id} 未在训练集中，使用热门推荐")
+            return await self.get_popular_movies(session, n)
+            
+        try:
+            user_idx = self.user_encoder.transform([str_user_id])[0]
+        except ValueError:
+            # 双重保险
             return await self.get_popular_movies(session, n)
 
-        # 获取已观看电影
-        watched = await self.get_watched_movies(session, user_id)
+        # 3. 获取用户已看过的电影 (避免推荐已看)
+        stmt = select(Rating.movie_id).where(Rating.user_id == user_id)
+        result = await session.execute(stmt)
+        watched_movie_ids = set(row[0] for row in result.all())
 
-        # 获取所有电影
-        all_movies = await self.get_all_movies(session)
-
-        # 预测未观看电影的评分
-        predictions = []
-        for movie_id, movie in all_movies.items():
-            if movie_id not in watched:
+        # 4. 获取所有电影候选集
+        stmt = select(Movie)
+        result = await session.execute(stmt)
+        all_movies = result.scalars().all()
+        
+        # 5. 准备预测数据
+        candidate_movies = []
+        candidate_movie_indices = []
+        
+        # 优化: 预先获取 movie classes set 以加速查找
+        known_movie_ids = set(self.movie_encoder.classes_)
+        
+        for movie in all_movies:
+            if movie.id in watched_movie_ids:
+                continue
+            
+            str_movie_id = str(movie.id)
+            if str_movie_id in known_movie_ids:
                 try:
-                    # SVD 模型需要字符串类型的 ID
-                    pred = self.model.predict(str(user_id), str(movie_id))
-                    predictions.append((movie_id, pred.est, movie))
-                except Exception:
-                    # 预测失败则跳过
+                    movie_idx = self.movie_encoder.transform([str_movie_id])[0]
+                    candidate_movies.append(movie)
+                    candidate_movie_indices.append(movie_idx)
+                except ValueError:
                     continue
-
-        # 按预测评分排序
-        predictions.sort(key=lambda x: x[1], reverse=True)
-
-        # 返回前 N 个
+        
+        if not candidate_movies:
+            return await self.get_popular_movies(session, n)
+            
+        # 6. 批量预测
+        # 将 user_idx 扩展到与 candidates 相同的长度
+        user_tensor = torch.tensor([user_idx] * len(candidate_movies), dtype=torch.long).to(self.device)
+        movie_tensor = torch.tensor(candidate_movie_indices, dtype=torch.long).to(self.device)
+        
+        with torch.no_grad():
+            predictions = self.model(user_tensor, movie_tensor)
+            
+        # 7. 排序并取 Top N
+        scored_candidates = []
+        for i, score in enumerate(predictions):
+            scored_candidates.append((score.item(), candidate_movies[i]))
+            
+        scored_candidates.sort(key=lambda x: x[0], reverse=True)
+        top_n = scored_candidates[:n]
+        
+        # 8. 构造响应
         recommendations = []
-        for movie_id, predicted_score, movie in predictions[:n]:
+        for score, movie in top_n:
+            final_score = max(1.0, min(5.0, score))
+            
             rec = RecommendationResponse(
                 movie_id=movie.id,
                 title_cn=movie.title_cn,
                 title_en=movie.title_en,
                 poster_image=movie.poster_image,
                 banner_image=movie.banner_image,
-                predicted_score=round(predicted_score, 2),
+                predicted_score=round(final_score, 2),
                 reason="基于您的观看历史",
                 avg_rating=movie.avg_rating,
                 description=movie.description,
                 release_year=movie.release_year,
             )
             recommendations.append(rec)
-
+            
         return recommendations
 
-
-# 全局推荐引擎实例
-recommendation_engine = RecommendationEngine(settings.svd_model_path)
+# 配置路径
+encoders_path = os.path.join(os.path.dirname(settings.svd_model_path), "encoders.pkl")
+recommendation_engine = RecommendationEngine(settings.svd_model_path, encoders_path)

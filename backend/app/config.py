@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 10080  # 7天（7 * 24 * 60）
 
     # 模型配置
-    svd_model_path: str = "model/movie_svd_model.pkl"
+    svd_model_path: str = "model/SVD_model_pytorch.pth"
 
     # 推荐配置
     min_ratings_for_recommendation: int = 5
