@@ -3,6 +3,10 @@
 > **面向 AI 编码助手的详细技术文档**
 > 本文档提供完整的项目架构、API 接口、数据库设计及开发指南，专为 Claude Code 等 AI 编码助手优化。
 
+> **版本**: 2.0.0
+> **最后更新**: 2026-02-11
+> **重大更新**: 架构重构，采用分层架构，迁移至 PyTorch 模型
+
 ---
 
 ## 目录
@@ -17,6 +21,7 @@
 8. [环境配置](#8-环境配置)
 9. [开发指南](#9-开发指南)
 10. [部署指南](#10-部署指南)
+11. [版本更新日志](#11-版本更新日志)
 
 ---
 
@@ -42,19 +47,36 @@
 ```
 用户请求推荐
     ↓
-检查用户认证状态
+检查每日推荐缓存表 (daily_recommendations)
     ↓
-已认证？
-    ├─ 是 → 检查用户评分数量 >= 5？
-    │         ↓
-    │       是 → 检查 SVD 模型可用？
-    │                ↓
-    │              是 → 使用 SVD 预测评分
-    │              否 → 热门电影推荐
-    │         否 → 热门电影推荐（冷启动）
+缓存命中且是今天？
+    ├─ 是 → 返回缓存的推荐结果
     │
-    └─ 否 → 热门电影推荐
+    └─ 否 → 检查用户认证状态
+            ↓
+          已认证？
+            ├─ 是 → 检查用户评分数量 >= 5？
+            │         ↓
+            │       是 → 检查 SVD 模型可用？
+            │                ↓
+            │              是 → 使用 PyTorch SVD 预测评分
+            │              否 → 热门电影推荐
+            │         否 → 热门电影推荐（冷启动）
+            │
+            └─ 否 → 热门电影推荐
 ```
+
+### 1.4 v2.0 架构升级
+
+| 特性 | v1.0 | v2.0 |
+|------|------|------|
+| **架构模式** | 单层 API | 三层分层架构 (API → Service → CRUD) |
+| **ML 框架** | scikit-surprise | PyTorch |
+| **模型文件** | `movie_svd_model.pkl` | `SVD_model_pytorch.pth` |
+| **配置管理** | 单文件 `config.py` | 模块化 `config/` 目录 |
+| **推荐缓存** | 实时计算 | 每日预计算缓存表 |
+| **定时任务** | 无 | APScheduler 每日自动训练 |
+| **API 版本** | 无版本控制 | `/api/v1` 前缀 |
 
 ---
 
@@ -64,7 +86,7 @@
 
 | 技术 | 版本 | 用途 | 说明 |
 |------|------|------|------|
-| **Python** | 3.10+ | 运行环境 | 推荐使用 3.11 或更早版本（surprise 库兼容性） |
+| **Python** | 3.10+ | 运行环境 | 推荐使用 3.11 或 3.10 |
 | **FastAPI** | >=0.109.0 | Web 框架 | 高性能异步框架，自动生成 OpenAPI 文档 |
 | **SQLAlchemy** | >=2.0.25 | ORM | 异步 ORM，支持类型提示 |
 | **aiomysql** | >=0.2.0 | MySQL 驱动 | 异步 MySQL 驱动 |
@@ -72,9 +94,10 @@
 | **Pydantic** | >=2.5.3 | 数据验证 | 使用 v2 版本，基于 Pydantic-settings |
 | **python-jose** | >=3.3.0 | JWT 处理 | 支持 HS256 算法 |
 | **bcrypt** | >=4.0.0 | 密码哈希 | 安全的密码加密 |
-| **scikit-surprise** | >=1.1.3 | 推荐算法 | SVD 协同过滤算法库 |
+| **PyTorch** | >=2.0.0 | 深度学习框架 | 用于自定义 SVD 矩阵分解模型 |
+| **APScheduler** | >=3.10.0 | 定时任务调度 | 每日自动训练模型 |
 | **pandas** | >=2.1.4 | 数据处理 | 用于数据导入和预处理 |
-| **numpy** | >=1.26.4 | 数值计算 | SVD 模型依赖 |
+| **numpy** | >=1.26.4 | 数值计算 | 模型训练依赖 |
 | **uvicorn** | >=0.27.0 | ASGI 服务器 | 生产级服务器 |
 | **alembic** | >=1.13.1 | 数据库迁移 | 数据库版本管理工具 |
 
@@ -100,21 +123,36 @@
 MovieRecommendationSystem/
 ├── backend/                          # 后端工程
 │   ├── app/
-│   │   ├── api/                      # API 路由层
-│   │   │   ├── __init__.py
-│   │   │   ├── admin.py              # 管理员接口 (用户/电影/评论/数据统计)
-│   │   │   ├── auth.py               # 认证接口 (注册/登录/Token验证)
-│   │   │   ├── comments.py           # 评论接口
-│   │   │   ├── movies.py             # 电影接口 (列表/详情/搜索/筛选)
-│   │   │   ├── ratings.py            # 评分接口 (发表/更新/删除/列表)
-│   │   │   ├── recommendations.py    # 推荐接口 (个性化/热门)
+│   │   ├── api/                      # API 路由层 (薄层，仅处理 HTTP)
+│   │   │   ├── deps.py               # API 依赖注入 (认证、数据库)
 │   │   │   ├── uploads.py            # 文件上传接口
-│   │   │   ├── user_behavior.py      # 用户行为追踪
-│   │   │   └── users.py              # 用户信息接口
+│   │   │   └── v1/                   # API v1 版本
+│   │   │       ├── __init__.py
+│   │   │       ├── admin.py          # 管理员接口
+│   │   │       ├── auth.py           # 认证接口
+│   │   │       ├── comments.py       # 评论接口
+│   │   │       ├── movies.py         # 电影接口
+│   │   │       ├── ratings.py        # 评分接口
+│   │   │       ├── recommendations.py # 推荐接口
+│   │   │       ├── user_behavior.py  # 用户行为接口
+│   │   │       └── users.py          # 用户接口
+│   │   ├── config/                   # 配置管理 (模块化)
+│   │   │   ├── __init__.py
+│   │   │   ├── models.py             # 模型配置
+│   │   │   └── settings.py           # 主配置类 (Database/JWT/Model/Server/Import)
 │   │   ├── core/                     # 核心业务逻辑
 │   │   │   ├── __init__.py
 │   │   │   ├── auth.py               # JWT 加密解密、密码哈希
-│   │   │   └── recommendation.py     # 推荐引擎 (SVD模型加载、预测)
+│   │   │   ├── recommendation.py     # 推荐引擎 (PyTorch SVD 模型)
+│   │   │   └── security.py           # 安全工具函数
+│   │   ├── crud/                     # 数据访问层 (CRUD 操作)
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py               # 基础 CRUD 类
+│   │   │   ├── comment_crud.py       # 评论 CRUD
+│   │   │   ├── daily_recommendation_crud.py # 每日推荐缓存 CRUD
+│   │   │   ├── movie_crud.py         # 电影 CRUD
+│   │   │   ├── rating_crud.py        # 评分 CRUD
+│   │   │   └── user_crud.py          # 用户 CRUD
 │   │   ├── db/                       # 数据库层
 │   │   │   ├── __init__.py
 │   │   │   ├── base.py               # SQLAlchemy DeclarativeBase
@@ -123,31 +161,46 @@ MovieRecommendationSystem/
 │   │   │   ├── __init__.py
 │   │   │   ├── category.py           # 电影分类关联表
 │   │   │   ├── comment.py            # 评论表
+│   │   │   ├── daily_recommendation.py # 每日推荐缓存表 (新增)
 │   │   │   ├── movie.py              # 电影表
+│   │   │   ├── ml/                   # 机器学习模型目录 (新增)
 │   │   │   ├── rating.py             # 评分表
 │   │   │   ├── recommendation.py     # 推荐缓存表
 │   │   │   ├── user.py               # 用户表
 │   │   │   └── user_history.py       # 用户行为表
 │   │   ├── schemas/                  # Pydantic 数据模式 (DTOs)
 │   │   │   ├── __init__.py
-│   │   │   ├── common.py             # 通用响应结构
 │   │   │   ├── comment.py            # 评论请求/响应
 │   │   │   ├── movie.py              # 电影请求/响应
-│   │   │   ├── recommendation.py     # 推荐响应
 │   │   │   ├── rating.py             # 评分请求/响应
-│   │   │   ├── user.py               # 用户请求/响应
-│   │   │   └── user_history.py       # 行为请求/响应
+│   │   │   ├── recommendation.py     # 推荐响应
+│   │   │   └── user.py               # 用户请求/响应
+│   │   ├── services/                 # 业务逻辑服务层 (新增)
+│   │   │   ├── __init__.py
+│   │   │   ├── admin_service.py      # 管理员服务
+│   │   │   ├── auth_service.py       # 认证服务
+│   │   │   ├── comment_service.py    # 评论服务
+│   │   │   ├── movie_service.py      # 电影服务
+│   │   │   ├── rating_service.py     # 评分服务
+│   │   │   ├── recommendation_service.py # 推荐服务
+│   │   │   ├── training_service.py   # 模型训练服务 (新增)
+│   │   │   ├── user_behavior_service.py # 用户行为服务
+│   │   │   └── user_service.py       # 用户服务
 │   │   ├── uploads/                  # 静态资源存储 (自动创建)
-│   │   ├── config.py                 # 全局配置 (pydantic-settings)
-│   │   ├── dependencies.py           # FastAPI 依赖注入
-│   │   └── main.py                   # 应用入口 (CORS、中间件、路由)
+│   │   ├── config.py                 # 全局配置 (向后兼容，指向 config/settings.py)
+│   │   ├── dependencies.py           # FastAPI 依赖注入 (指向 api/deps.py)
+│   │   └── main.py                   # 应用入口 (CORS、中间件、路由、定时任务)
 │   ├── data/                         # 初始数据集
-│   │   ├── movies.csv                # 电影元数据
-│   │   └── ratings.csv               # 用户评分数据
+│   │   ├── raw/                      # 原始 CSV 数据
+│   │   │   ├── movies.csv            # 电影元数据
+│   │   │   └── ratings.csv           # 用户评分数据
+│   │   └── processed/                # 处理后的训练数据
 │   ├── model/                        # 机器学习模型
-│   │   └── movie_svd_model.pkl       # 预训练 SVD 模型
-│   ├── scripts/                      # 辅助脚本
-│   │   └── main.ipynb                # 数据处理 Jupyter Notebook
+│   │   ├── SVD_model_pytorch.pth     # PyTorch SVD 模型 (新格式)
+│   │   └── encoders.pkl              # 用户/电影 ID 编码器
+│   ├── scripts/                      # 训练脚本
+│   │   └── train_model.py            # PyTorch 模型训练脚本
+│   ├── trainModelCode.zip            # 训练代码压缩包
 │   ├── .env                          # 环境变量配置 (不提交到 Git)
 │   ├── .env.example                  # 环境变量示例
 │   └── requirements.txt              # Python 依赖清单
@@ -212,13 +265,53 @@ MovieRecommendationSystem/
 
 | 文件路径 | 作用 |
 |----------|------|
-| `backend/app/main.py` | FastAPI 应用入口，配置 CORS、中间件、路由注册 |
-| `backend/app/config.py` | 使用 pydantic-settings 读取 `.env` 配置 |
-| `backend/app/dependencies.py` | FastAPI 依赖注入：数据库会话、用户认证 |
-| `backend/app/core/recommendation.py` | SVD 推荐引擎实现，处理冷启动 |
+| `backend/app/main.py` | FastAPI 应用入口，配置 CORS、中间件、路由注册、定时任务调度器 |
+| `backend/app/config/settings.py` | 模块化配置管理 (Database/JWT/Model/Server/Import) |
+| `backend/app/api/deps.py` | API 依赖注入：数据库会话、用户认证 |
+| `backend/app/core/recommendation.py` | PyTorch SVD 推荐引擎实现，处理冷启动 |
+| `backend/app/services/training_service.py` | 模型训练服务，定时任务调用 |
+| `backend/app/crud/base.py` | 基础 CRUD 操作类，提供通用的数据库操作方法 |
 | `backend/app/db/session.py` | 异步数据库 Session 工厂 |
 | `frontend/src/router/index.js` | Vue Router 配置，包含认证守卫 |
 | `frontend/src/store/auth.js` | Pinia 认证状态管理，处理登录/注册/Token |
+
+### 3.3 分层架构说明
+
+v2.0 采用三层架构，职责分离：
+
+| 层级 | 目录 | 职责 | 特点 |
+|------|------|------|------|
+| **API 层** | `app/api/v1/` | 处理 HTTP 请求/响应，参数验证 | 薄层，不包含业务逻辑 |
+| **服务层** | `app/services/` | 实现核心业务逻辑 | 可复用，独立于 HTTP |
+| **CRUD 层** | `app/crud/` | 数据库访问操作 | 通用的增删改查 |
+
+#### 调用流程示例
+
+```python
+# API 层 (app/api/v1/movies.py)
+@router.get("/{movie_id}")
+async def get_movie(
+    movie_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    # 仅处理 HTTP，调用服务层
+    return await movie_service.get_movie(db, movie_id)
+
+# 服务层 (app/services/movie_service.py)
+async def get_movie(db: AsyncSession, movie_id: int):
+    # 业务逻辑，调用 CRUD 层
+    movie = await movie_crud.get(db, id=movie_id)
+    if not movie:
+        raise HTTPException(status_code=404, detail="电影不存在")
+    # 可以添加更多业务逻辑...
+    return movie
+
+# CRUD 层 (app/crud/movie_crud.py)
+class MovieCRUD(BaseCRUD[Movie, ...]):
+    # 纯数据库操作
+    async def get(self, db: AsyncSession, id: int) -> Optional[Movie]:
+        return await db.get(Movie, id)
+```
 
 ---
 
@@ -342,7 +435,28 @@ MovieRecommendationSystem/
 
 **ORM 模型文件**: `backend/app/models/user_history.py`
 
-### 4.8 ER 图
+### 4.8 `daily_recommendations` (每日推荐缓存表)
+
+存储每日预计算的推荐结果，提升推荐响应速度。
+
+| 字段名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | Integer | PK, AutoInc | 记录 ID |
+| `user_id` | Integer | Not Null, Index | 关联用户 ID |
+| `movie_id` | Integer | Not Null | 推荐的电影 ID |
+| `rank` | Integer | Not Null | 推荐排序 (1-10) |
+| `predicted_score` | Float | Nullable | 预测评分 |
+| `model_version` | String(50) | Not Null | 使用的模型版本 |
+| `recommendation_date` | Date | Not Null, Index | 推荐日期 |
+| `created_at` | Date | Default: Today | 创建时间 |
+
+**索引**:
+- `idx_user_date`: (user_id, recommendation_date) 组合索引
+
+**ORM 模型文件**: `backend/app/models/daily_recommendation.py`
+**CRUD 文件**: `backend/app/crud/daily_recommendation_crud.py`
+
+### 4.9 ER 图
 
 ```
 users (1) ----< (N) ratings >---- (1) movies
@@ -350,10 +464,14 @@ users (1) ----< (N) ratings >---- (1) movies
   |--< user_histories >---------------|
   |                                  |
   |--< recommendations >--------------|
+  |                                  |
+  |--< daily_recommendations >--------|
 
 movies (1) ----< (N) categories
 movies (1) ----< (N) comments
 ```
+
+**注意**: `daily_recommendations` 表为 v2.0 新增，用于存储每日预计算的推荐结果。
 
 ---
 
@@ -382,17 +500,17 @@ access_token_expire_minutes: int = 10080  # 7天
 
 ```python
 # 1. 用户注册
-POST /api/auth/register
+POST /api/v1/auth/register
 Body: { "username": "...", "password": "..." }
 Response: { "access_token": "...", "user": {...} }
 
 # 2. 用户登录
-POST /api/auth/login
+POST /api/v1/auth/login
 Body: { "username": "...", "password": "..." }
 Response: { "access_token": "...", "user": {...} }
 
 # 3. 访问受保护接口
-GET /api/users/me
+GET /api/v1/users/me
 Headers: { "Authorization": "Bearer <token>" }
 ```
 
@@ -421,37 +539,72 @@ async def get_current_admin(
 
 ### 5.2 推荐引擎 (Recommendation Engine)
 
-**代码位置**: `backend/app/core/recommendation.py`
+**代码位置**: `backend/app/core/recommendation.py`, `backend/app/services/recommendation_service.py`
 
 #### 类结构
 
 ```python
 class RecommendationEngine:
-    """基于 SVD 的推荐引擎"""
+    """基于 PyTorch SVD 的推荐引擎"""
 
-    def __init__(self, model_path: str)
+    def __init__(self, model_path: str, encoders_path: str)
     async def initialize(self) -> None
     async def get_user_rating_count(self, session, user_id) -> int
     async def get_watched_movies(self, session, user_id) -> set[int]
     async def get_all_movies(self, session) -> dict[int, Movie]
     async def get_popular_movies(self, session, limit) -> List[RecommendationResponse]
     async def get_recommendations(self, session, user_id, n) -> List[RecommendationResponse]
+
+class RecommendationService:
+    """推荐服务层，封装缓存逻辑"""
+
+    async def get_recommendations(self, db, user_id, count) -> List[RecommendationResponse]
+    async def get_daily_recommendations(self, db, user_id) -> Optional[List[DailyRecommendation]]
 ```
 
 #### 推荐逻辑流程
 
-1. **模型初始化**: 应用启动时从 `model/movie_svd_model.pkl` 加载 SVD 模型
-2. **冷启动检查**: 用户评分数量 < 5 时，返回热门电影
-3. **SVD 预测**: 对用户未观看的电影，使用 SVD 模型预测评分
-4. **结果排序**: 按预测评分降序返回 Top-N
+1. **每日缓存检查**: 首先检查 `daily_recommendations` 表是否有今日的缓存
+2. **缓存命中**: 直接返回缓存的推荐结果
+3. **模型初始化**: 应用启动时从 `model/SVD_model_pytorch.pth` 加载 PyTorch 模型
+4. **冷启动检查**: 用户评分数量 < 5 时，返回热门电影
+5. **SVD 预测**: 对用户未观看的电影，使用 PyTorch SVD 模型预测评分
+6. **结果排序**: 按预测评分降序返回 Top-N
+
+#### PyTorch 模型架构
+
+```python
+# 简化的矩阵分解模型
+class MatrixFactorization(nn.Module):
+    def __init__(self, num_users, num_items, embedding_dim=50):
+        super().__init__()
+        self.user_embedding = nn.Embedding(num_users, embedding_dim)
+        self.item_embedding = nn.Embedding(num_items, embedding_dim)
+        self.user_bias = nn.Embedding(num_users, 1)
+        self.item_bias = nn.Embedding(num_items, 1)
+
+    def forward(self, user_ids, item_ids):
+        # 用户和物品的嵌入向量
+        user_emb = self.user_embedding(user_ids)
+        item_emb = self.item_embedding(item_ids)
+
+        # 预测评分 = 用户嵌入 · 物品嵌入 + 用户偏置 + 物品偏置
+        dot_product = (user_emb * item_emb).sum(dim=1)
+        return dot_product + self.user_bias(user_ids).squeeze() + self.item_bias(item_ids).squeeze()
+```
 
 #### 配置参数
 
 ```python
-# backend/app/config.py
-svd_model_path: str = "model/movie_svd_model.pkl"
+# backend/app/config/models.py
+model_dir: str = "model"
+svd_model_filename: str = "SVD_model_pytorch.pth"  # PyTorch 模型
+encoders_filename: str = "encoders.pkl"            # ID 编码器
+
+# backend/app/config/settings.py (RecommendationConfig)
 min_ratings_for_recommendation: int = 5  # 最低评分数
 default_recommendation_count: int = 10   # 默认推荐数量
+max_recommendation_count: int = 50       # 最大推荐数量
 ```
 
 ### 5.3 电影浏览模块 (Movie Browsing)
@@ -478,7 +631,46 @@ GET /api/movies/123
 GET /api/movies/trending/hot?limit=10
 ```
 
-### 5.4 用户行为追踪 (User Behavior)
+### 5.4 模型训练服务 (Model Training Service)
+
+**代码位置**: `backend/app/services/training_service.py`
+
+#### 定时任务调度
+
+使用 APScheduler 实现每日自动模型训练：
+
+```python
+# backend/app/main.py
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+scheduler = AsyncIOScheduler()
+
+# 每日 00:00 执行模型训练
+scheduler.add_job(
+    train_model,
+    CronTrigger(hour=0, minute=0),
+    id="train_model_daily"
+)
+```
+
+#### 训练流程
+
+1. **数据加载**: 从数据库加载所有评分数据
+2. **数据预处理**: 用户 ID 和电影 ID 编码
+3. **模型训练**: PyTorch SVD 训练
+4. **模型保存**: 保存 `SVD_model_pytorch.pth`
+5. **推荐预计算**: 为所有活跃用户生成今日推荐，存入 `daily_recommendations` 表
+
+#### 训练脚本
+
+```bash
+# 手动触发模型训练
+cd backend
+python -m app.services.training_service
+```
+
+### 5.5 用户行为追踪 (User Behavior)
 
 **代码位置**: `backend/app/api/user_behavior.py`
 
@@ -533,7 +725,9 @@ Response: {
 
 完整的 API 文档可通过访问 `http://localhost:8000/docs` (Swagger UI) 或 `http://localhost:8000/redoc` (ReDoc) 查看。
 
-### 6.1 认证接口 (`/api/auth`)
+> **注意**: v2.0 所有 API 端点添加了 `/api/v1` 前缀以支持版本控制。
+
+### 6.1 认证接口 (`/api/v1/auth`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -544,7 +738,7 @@ Response: {
 #### 注册请求示例
 
 ```json
-POST /api/auth/register
+POST /api/v1/auth/register
 {
   "username": "newuser",
   "password": "password123"
@@ -563,7 +757,7 @@ Response 201:
 }
 ```
 
-### 6.2 用户接口 (`/api/users`)
+### 6.2 用户接口 (`/api/v1/users`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -571,7 +765,7 @@ Response 201:
 | PUT | `/me` | 更新个人资料 | 是 |
 | PUT | `/me/password` | 修改密码 | 是 |
 
-### 6.3 电影接口 (`/api/movies`)
+### 6.3 电影接口 (`/api/v1/movies`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -589,7 +783,7 @@ Response 201:
 | `category` | string | null | 分类筛选 |
 | `min_rating` | float | null | 最低评分 (0-5) |
 
-### 6.4 推荐接口 (`/api/recommendations`)
+### 6.4 推荐接口 (`/api/v1/recommendations`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -612,7 +806,7 @@ Response 201:
 ]
 ```
 
-### 6.5 评分接口 (`/api/ratings`)
+### 6.5 评分接口 (`/api/v1/ratings`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -620,7 +814,7 @@ Response 201:
 | GET | `/movie/{movie_id}` | 获取电影评论列表 | 否 |
 | DELETE | `/{rating_id}` | 删除评论 | 是 |
 
-### 6.6 评论接口 (`/api/comments`)
+### 6.6 评论接口 (`/api/v1/comments`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -628,7 +822,7 @@ Response 201:
 | GET | `/movie/{movie_id}` | 获取电影评论 | 否 |
 | DELETE | `/{comment_id}` | 删除评论 | 是 |
 
-### 6.7 用户行为接口 (`/api/behavior`)
+### 6.7 用户行为接口 (`/api/v1/behavior`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -642,7 +836,7 @@ Response 201:
 |------|------|------|------|
 | POST | `/` | 上传文件 | 是 |
 
-### 6.9 管理员接口 (`/api/admin`)
+### 6.9 管理员接口 (`/api/v1/admin`)
 
 | 方法 | 路径 | 描述 | 认证 |
 |------|------|------|------|
@@ -843,11 +1037,14 @@ JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=10080  # 7天
 
 # 模型配置
-SVD_MODEL_PATH=model/movie_svd_model.pkl
+MODEL_DIR=model
+SVD_MODEL_FILENAME=SVD_model_pytorch.pth
+ENCODERS_FILENAME=encoders.pkl
 
 # 推荐配置
 MIN_RATINGS_FOR_RECOMMENDATION=5
 DEFAULT_RECOMMENDATION_COUNT=10
+MAX_RECOMMENDATION_COUNT=50
 
 # 导入配置
 IMPORT_BATCH_SIZE=10000
@@ -1204,19 +1401,108 @@ sudo systemctl reload nginx
 
 ---
 
+## 11. 版本更新日志
+
+### v2.0.0 (2026-02-11) - 架构重构
+
+#### 重大变更
+
+**架构升级**
+- ✨ 采用三层分层架构 (API → Service → CRUD)
+- ✨ 新增服务层 `app/services/` 封装业务逻辑
+- ✨ 新增 CRUD 层 `app/crud/` 统一数据访问
+- ✨ 配置管理模块化 `app/config/` 支持多环境
+
+**机器学习升级**
+- 🔄 从 scikit-surprise 迁移至 PyTorch
+- 🔄 模型文件从 `movie_svd_model.pkl` 更改为 `SVD_model_pytorch.pth`
+- ✨ 新增每日推荐缓存表 `daily_recommendations`
+- ✨ 新增 APScheduler 定时任务调度器
+- ✨ 每日 00:00 自动训练模型并更新缓存
+
+**API 版本控制**
+- ✨ 所有 API 端点添加 `/api/v1` 前缀
+- ✨ 支持未来 API 版本演进
+
+**代码组织**
+- 🔄 API 路由移至 `app/api/v1/` 目录
+- 🔄 依赖注入统一至 `app/api/deps.py`
+- ❌ 移除 `app/utils/` 目录
+- ✨ 新增 `app/models/ml/` 机器学习模型目录
+
+#### 文件变更
+
+| 类型 | 旧路径 | 新路径/状态 |
+|------|--------|-------------|
+| API 路由 | `app/api/*.py` | `app/api/v1/*.py` |
+| 配置 | `app/config.py` | `app/config/` 目录 |
+| 依赖注入 | `app/dependencies.py` | `app/api/deps.py` |
+| 服务层 | - | `app/services/` (新增) |
+| CRUD 层 | - | `app/crud/` (新增) |
+| ML 模型 | `model/movie_svd_model.pkl` | `model/SVD_model_pytorch.pth` |
+
+#### 兼容性说明
+
+- **向后兼容**: `app/config.py` 和 `app/dependencies.py` 保留为别名指向新位置
+- **数据库**: 新增 `daily_recommendations` 表，需要数据库迁移
+- **前端**: API 调用需要更新为 `/api/v1` 前缀
+
+### v1.0.0 - 初始版本
+
+- ✨ 基于 scikit-surprise 的 SVD 推荐算法
+- ✨ FastAPI + Vue 3 前后端分离架构
+- ✨ JWT 认证和权限管理
+- ✨ 完整的电影、评分、评论管理
+- ✨ 用户行为追踪
+- ✨ 后台管理系统
+
+---
+
 ## 附录
 
 ### A. 常见问题
 
-#### Q1: scikit-surprise 无法安装
+#### Q1: 如何从 v1.0 升级到 v2.0？
 
-**问题**: Python 3.12+ 安装 scikit-surprise 失败
+**步骤**:
 
-**解决方案**: 使用 Python 3.11 或更早版本，或从源码安装：
+1. **更新依赖**:
+   ```bash
+   cd backend
+   pip install torch apscheduler
+   ```
 
-```bash
-pip install git+https://github.com/NicolasHug/Surprise.git
-```
+2. **数据库迁移**:
+   ```sql
+   CREATE TABLE daily_recommendations (
+       id INTEGER PRIMARY KEY AUTO_INCREMENT,
+       user_id INTEGER NOT NULL,
+       movie_id INTEGER NOT NULL,
+       `rank` INTEGER NOT NULL,
+       predicted_score FLOAT,
+       model_version VARCHAR(50) NOT NULL,
+       recommendation_date DATE NOT NULL,
+       created_at DATE DEFAULT (CURRENT_DATE),
+       INDEX idx_user_date (user_id, recommendation_date)
+   );
+   ```
+
+3. **更新前端 API 调用**:
+   - 将所有 `/api/` 替换为 `/api/v1/`
+
+4. **训练新模型**:
+   ```bash
+   cd backend
+   python -m app.services.training_service
+   ```
+
+#### Q2: Python 版本兼容性
+
+**问题**: v2.0 使用 PyTorch，对 Python 版本有要求
+
+**解决方案**: 推荐使用 Python 3.10 或 3.11
+
+#### Q3: JWT Token 过期
 
 #### Q2: JWT Token 过期
 
@@ -1231,6 +1517,39 @@ pip install git+https://github.com/NicolasHug/Surprise.git
 **解决方案**: 检查 `backend/app/main.py` 中的 CORS 配置，确保前端地址在 `allow_origins` 中。
 
 ### B. 性能优化建议
+
+1. **推荐系统优化**
+
+   - ✨ 使用每日缓存表 `daily_recommendations` 预计算推荐
+   - 定期离线更新 PyTorch 模型 (每日自动训练)
+   - 缓存热门电影列表
+
+2. **数据库优化**
+
+   为常用查询字段添加索引:
+
+   ```sql
+   -- 用户表
+   CREATE INDEX idx_users_username ON users(username);
+
+   -- 评分表
+   CREATE INDEX idx_ratings_user_movie ON ratings(user_id, movie_id);
+   CREATE INDEX idx_ratings_movie ON ratings(movie_id);
+
+   -- 每日推荐表 (已建)
+   CREATE INDEX idx_daily_rec_user_date ON daily_recommendations(user_id, recommendation_date);
+
+   -- 用户行为表
+   CREATE INDEX idx_user_histories_user_type ON user_histories(user_id, behavior_type);
+   ```
+
+   使用连接池 (SQLAlchemy 默认支持)
+
+3. **前端优化**
+
+   - 启用路由懒加载
+   - 使用虚拟滚动处理长列表
+   - 图片懒加载和压缩
 
 1. **数据库优化**
    - 为常用查询字段添加索引

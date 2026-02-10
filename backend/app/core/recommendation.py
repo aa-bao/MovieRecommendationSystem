@@ -93,7 +93,7 @@ class RecommendationEngine:
             self.model = MatrixFactorization(n_users, n_items, emb_size=100)
             
             # 3. 加载模型权重
-            state_dict = torch.load(self.model_path, map_location=self.device)
+            state_dict = torch.load(self.model_path, map_location=self.device, weights_only=True)
             self.model.load_state_dict(state_dict)
             self.model.to(self.device)
             self.model.eval() # 设置为评估模式
@@ -228,6 +228,50 @@ class RecommendationEngine:
             )
             recommendations.append(rec)
             
+        return recommendations
+
+    async def get_recommendations_from_cache(
+        self,
+        session: AsyncSession,
+        user_id: int,
+        n: int = 10,
+    ) -> List[RecommendationResponse]:
+        """从缓存表获取推荐"""
+        from datetime import date
+        from app.models.daily_recommendation import DailyRecommendation
+        from sqlalchemy import select
+
+        # 获取最新的推荐
+        stmt = (
+            select(DailyRecommendation, Movie)
+            .join(Movie, DailyRecommendation.movie_id == Movie.id)
+            .where(DailyRecommendation.user_id == user_id)
+            .where(DailyRecommendation.rank <= n)
+            .order_by(DailyRecommendation.rank)
+        )
+        result = await session.execute(stmt)
+        rows = result.all()
+
+        if not rows:
+            # 缓存为空，返回 None 让调用方处理回退
+            return []
+
+        recommendations = []
+        for daily_rec, movie in rows:
+            rec = RecommendationResponse(
+                movie_id=movie.id,
+                title_cn=movie.title_cn,
+                title_en=movie.title_en,
+                poster_image=movie.poster_image,
+                banner_image=movie.banner_image,
+                predicted_score=daily_rec.predicted_score,
+                reason=f"基于 {daily_rec.recommendation_date} 的智能推荐",
+                avg_rating=movie.avg_rating,
+                description=movie.description,
+                release_year=movie.release_year,
+            )
+            recommendations.append(rec)
+
         return recommendations
 
 # 配置路径

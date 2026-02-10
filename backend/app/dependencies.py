@@ -1,6 +1,8 @@
 """
-FastAPI 路由的依赖注入。
-提供数据库会话和认证用户等通用依赖。
+FastAPI 路由的依赖注入（兼容层）。
+
+此文件保留用于向后兼容，新的依赖注入在 api/deps.py 中。
+旧版 API 路由仍使用此文件。
 """
 from typing import AsyncGenerator, Optional
 from fastapi import Depends, Header, HTTPException, status
@@ -35,8 +37,6 @@ async def get_current_user(
     获取当前认证用户的依赖项。
     如果没有提供有效令牌则抛出 401 错误。
     """
-    print(f"[AUTH] Authorization header: {authorization[:20] if authorization else 'None'}...")  # 调试
-
     if not authorization:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -52,18 +52,14 @@ async def get_current_user(
         )
 
     token = authorization.split(" ")[1]
-    print(f"[AUTH] Token length: {len(token)}")  # 调试
     payload = verify_token(token)
 
     if payload is None:
-        print("[AUTH] Token verification failed")  # 调试
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="无法验证凭据",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    print(f"[AUTH] Token payload: {payload}")  # 调试
 
     user_id: int = payload.get("sub")
     if user_id is None:

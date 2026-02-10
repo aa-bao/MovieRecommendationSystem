@@ -8,6 +8,7 @@ from app.models.rating import Rating
 from app.models.user_history import UserHistory
 from app.models.recommendation import Recommendation
 from app.models.comment import Comment
+from app.models.daily_recommendation import DailyRecommendation
 
 __all__ = [
     "User",
@@ -17,4 +18,5 @@ __all__ = [
     "UserHistory",
     "Recommendation",
     "Comment",
+    "DailyRecommendation",
 ]

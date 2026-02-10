@@ -5,6 +5,16 @@
         <div class="header-content">
           <h1 class="page-title">为您推荐</h1>
           <p class="page-subtitle">基于您的观影偏好，我们为您精选了以下电影</p>
+          <div v-if="cacheStatus" class="cache-info">
+            <el-tag type="info" size="small">
+              <el-icon><Clock /></el-icon>
+              更新时间: {{ cacheStatus.latest_date }}
+            </el-tag>
+            <el-tag type="success" size="small">
+              <el-icon><Model /></el-icon>
+              模型: {{ cacheStatus.model_version }}
+            </el-tag>
+          </div>
         </div>
         <el-button type="primary" :icon="Refresh" @click="refreshRecommendations" :loading="userStore.loading"
           size="large">
@@ -24,15 +34,17 @@
 </template>
 
 <script setup>
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Clock, Model } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '../store/user'
+import { recommendationsApi } from '../api/recommendations'
 import MovieGrid from '../components/MovieGrid.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
+const cacheStatus = ref(null)
 
 // 格式化推荐数据以适配 MovieGrid 组件
 const formattedRecommendations = computed(() => {
@@ -50,11 +62,25 @@ onMounted(async () => {
   if (userStore.recommendations.length === 0) {
     await userStore.fetchRecommendations()
   }
+  // 获取缓存状态
+  await fetchCacheStatus()
 })
 
 const refreshRecommendations = async () => {
   await userStore.fetchRecommendations()
+  await fetchCacheStatus()
   ElMessage.success('推荐列表已更新')
+}
+
+const fetchCacheStatus = async () => {
+  try {
+    const response = await recommendationsApi.getCacheStatus()
+    if (response.data.cache_info && response.data.cache_info.length > 0) {
+      cacheStatus.value = response.data.cache_info[0]
+    }
+  } catch (error) {
+    console.warn('无法获取缓存状态:', error)
+  }
 }
 </script>
 
@@ -78,6 +104,10 @@ const refreshRecommendations = async () => {
   border-bottom: 1px solid var(--glass-border);
 }
 
+.header-content {
+  flex: 1;
+}
+
 .page-title {
   font-family: var(--font-display);
   font-size: var(--text-4xl);
@@ -89,7 +119,19 @@ const refreshRecommendations = async () => {
 .page-subtitle {
   color: var(--text-secondary);
   font-size: var(--text-lg);
-  margin: 0;
+  margin: 0 0 var(--space-md) 0;
+}
+
+.cache-info {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.cache-info .el-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 .recommendations-content {

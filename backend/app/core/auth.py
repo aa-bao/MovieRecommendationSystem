@@ -34,13 +34,14 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=settings.access_token_expire_minutes)
+        # 使用新的配置结构
+        expire = datetime.utcnow() + timedelta(minutes=settings.jwt.access_token_expire_minutes)
 
     print(f"[JWT] Creating token with exp: {expire}")  # 调试
-    print(f"[JWT] Token lifetime: {settings.access_token_expire_minutes} minutes")  # 调试
+    print(f"[JWT] Token lifetime: {settings.jwt.access_token_expire_minutes} minutes")  # 调试
 
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    encoded_jwt = jwt.encode(to_encode, settings.jwt.jwt_secret_key, algorithm=settings.jwt.jwt_algorithm)
 
     return encoded_jwt
 
@@ -49,9 +50,9 @@ def verify_token(token: str) -> Optional[dict]:
     """验证并解码 JWT 令牌。"""
     try:
         print(f"[JWT] Decoding token...")  # 调试
-        print(f"[JWT] Algorithm: {settings.jwt_algorithm}")  # 调试
+        print(f"[JWT] Algorithm: {settings.jwt.jwt_algorithm}")  # 调试
         print(f"[JWT] Token preview: {token[:20]}...")  # 调试
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(token, settings.jwt.jwt_secret_key, algorithms=[settings.jwt.jwt_algorithm])
         print(f"[JWT] Token valid, payload: {payload}")  # 调试
         return payload
     except JWTError as e:

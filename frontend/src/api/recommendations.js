@@ -7,5 +7,9 @@ export const recommendationsApi = {
 
   // Get popular recommendations
   getPopular: (limit = 10) =>
-    api.get('/recommendations/popular', { params: { limit } })
+    api.get('/recommendations/popular', { params: { limit } }),
+
+  // Get cache status
+  getCacheStatus: () =>
+    api.get('/recommendations/cache/status')
 }

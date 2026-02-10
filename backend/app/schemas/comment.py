@@ -14,6 +14,12 @@ class CommentCreate(BaseModel):
     content: str = Field(..., min_length=1, max_length=5000, description="评论内容")
 
 
+class CommentUpdate(BaseModel):
+    """更新评论模式。"""
+
+    content: str = Field(..., min_length=1, max_length=5000, description="评论内容")
+
+
 class CommentResponse(BaseModel):
     """评论响应模式。"""
 
@@ -26,7 +32,7 @@ class CommentResponse(BaseModel):
 
     class Config:
         from_attributes = True
-        
+
 class CommentListResponse(BaseModel):
     items: list[CommentResponse]
     total: int

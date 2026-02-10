@@ -12,6 +12,13 @@ class RatingCreate(BaseModel):
     comment: str = Field(default="", max_length=5000, description="评论内容")
 
 
+class RatingUpdate(BaseModel):
+    """更新评分模式。"""
+
+    rating: float = Field(None, ge=0.0, le=5.0, description="评分（0-5）")
+    comment: str = Field(None, max_length=5000, description="评论内容")
+
+
 class RatingResponse(BaseModel):
     """评分响应模式。"""
 

@@ -8,7 +8,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app.config import settings
-from app.services.training import train_model
+from app.services.training_service import train_model
 
 # 创建调度器实例
 scheduler = AsyncIOScheduler()
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="电影推荐 API",
     description="基于 SVD 协同过滤的个性化电影推荐系统",
-    version="1.0.0",
+    version="2.0.0",  # 升级版本号
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc"
@@ -72,7 +72,7 @@ async def root():
     """API 健康检查端点。"""
     return {
         "message": "电影推荐 API",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "status": "运行中",
         "docs": "/docs"
     }
@@ -86,17 +86,30 @@ async def health_check():
 
 
 # 包含路由器
-from app.api import auth, movies, ratings, recommendations, user_behavior, uploads, admin, users, comments
+from app.api import uploads
+from app.api.v1 import (
+    auth as v1_auth,
+    movies as v1_movies,
+    ratings as v1_ratings,
+    recommendations as v1_recommendations,
+    users as v1_users,
+    comments as v1_comments,
+    user_behavior as v1_user_behavior,
+    admin as v1_admin
+)
 
-app.include_router(auth.router, prefix="/api/auth", tags=["认证"])
-app.include_router(users.router, prefix="/api/users", tags=["用户管理"])
-app.include_router(movies.router, prefix="/api/movies", tags=["电影"])
-app.include_router(ratings.router, prefix="/api/ratings", tags=["评分"])
-app.include_router(comments.router, prefix="/api/comments", tags=["评论"])
-app.include_router(recommendations.router, prefix="/api/recommendations", tags=["推荐"])
-app.include_router(user_behavior.router, prefix="/api/behavior", tags=["用户行为"])
+# API v1 路由（新架构 - 薄层 + 服务层 + CRUD 层）
+app.include_router(v1_auth.router, prefix="/api/v1/auth", tags=["认证 v1"])
+app.include_router(v1_movies.router, prefix="/api/v1/movies", tags=["电影 v1"])
+app.include_router(v1_ratings.router, prefix="/api/v1/ratings", tags=["评分 v1"])
+app.include_router(v1_recommendations.router, prefix="/api/v1/recommendations", tags=["推荐 v1"])
+app.include_router(v1_users.router, prefix="/api/v1/users", tags=["用户管理 v1"])
+app.include_router(v1_comments.router, prefix="/api/v1/comments", tags=["评论 v1"])
+app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["用户行为 v1"])
+app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
+
+# 其他路由（uploads 保留原样 - 文件上传特殊处理）
 app.include_router(uploads.router, prefix="/api/uploads", tags=["文件上传"])
-app.include_router(admin.router, prefix="/api/admin", tags=["管理员"])
 
 # 静态文件服务
 from fastapi.staticfiles import StaticFiles

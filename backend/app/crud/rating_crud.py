@@ -1,0 +1,214 @@
+"""
+评分 CRUD 操作。
+"""
+from typing import List, Optional, Set
+from sqlalchemy import select, and_, func, desc
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.crud.base import CRUDBase
+from app.models.rating import Rating
+from app.schemas.rating import RatingCreate, RatingUpdate
+
+
+class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
+    """评分的 CRUD 操作。"""
+
+    async def get_user_rating_for_movie(
+        self,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        movie_id: int
+    ) -> Optional[Rating]:
+        """
+        获取用户对特定电影的评分。
+
+        Args:
+            db: 数据库会话
+            user_id: 用户 ID
+            movie_id: 电影 ID
+
+        Returns:
+            评分对象或 None
+        """
+        stmt = select(Rating).where(
+            and_(
+                Rating.user_id == user_id,
+                Rating.movie_id == movie_id
+            )
+        )
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def get_user_ratings(
+        self,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        skip: int = 0,
+        limit: int = 20,
+        with_movie: bool = True
+    ) -> List[Rating]:
+        """
+        获取用户的所有评分（分页）。
+
+        Args:
+            db: 数据库会话
+            user_id: 用户 ID
+            skip: 跳过的记录数
+            limit: 返回的记录数限制
+            with_movie: 是否预加载电影信息
+
+        Returns:
+            评分列表
+        """
+        stmt = select(Rating).where(Rating.user_id == user_id)
+
+        if with_movie:
+            stmt = stmt.options(selectinload(Rating.movie))
+
+        stmt = stmt.order_by(desc(Rating.id)).offset(skip).limit(limit)
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_movie_ratings(
+        self,
+        db: AsyncSession,
+        *,
+        movie_id: int,
+        skip: int = 0,
+        limit: int = 20,
+        with_user: bool = False
+    ) -> List[Rating]:
+        """
+        获取电影的所有评分（分页）。
+
+        Args:
+            db: 数据库会话
+            movie_id: 电影 ID
+            skip: 跳过的记录数
+            limit: 返回的记录数限制
+            with_user: 是否预加载用户信息
+
+        Returns:
+            评分列表
+        """
+        stmt = select(Rating).where(Rating.movie_id == movie_id)
+
+        if with_user:
+            from sqlalchemy.orm import selectinload
+            stmt = stmt.options(selectinload(Rating.user))
+
+        stmt = stmt.offset(skip).limit(limit)
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def count_user_ratings(self, db: AsyncSession, *, user_id: int) -> int:
+        """
+        统计用户的评分总数。
+
+        Args:
+            db: 数据库会话
+            user_id: 用户 ID
+
+        Returns:
+            评分总数
+        """
+        stmt = select(func.count()).where(Rating.user_id == user_id)
+        result = await db.execute(stmt)
+        return result.scalar()
+
+    async def count_movie_ratings(self, db: AsyncSession, *, movie_id: int) -> int:
+        """
+        统计电影的评分总数。
+
+        Args:
+            db: 数据库会话
+            movie_id: 电影 ID
+
+        Returns:
+            评分总数
+        """
+        stmt = select(func.count()).where(Rating.movie_id == movie_id)
+        result = await db.execute(stmt)
+        return result.scalar()
+
+    async def get_average_rating(self, db: AsyncSession, *, movie_id: int) -> Optional[float]:
+        """
+        计算电影的平均评分。
+
+        Args:
+            db: 数据库会话
+            movie_id: 电影 ID
+
+        Returns:
+            平均评分或 None
+        """
+        stmt = select(func.avg(Rating.rating)).where(Rating.movie_id == movie_id)
+        result = await db.execute(stmt)
+        return result.scalar()
+
+    async def get_watched_movie_ids(self, db: AsyncSession, *, user_id: int) -> Set[int]:
+        """
+        获取用户已评分的电影 ID 集合。
+
+        Args:
+            db: 数据库会话
+            user_id: 用户 ID
+
+        Returns:
+            电影 ID 集合
+        """
+        stmt = select(Rating.movie_id).where(Rating.user_id == user_id)
+        result = await db.execute(stmt)
+        return {row[0] for row in result.all()}
+
+    async def create_or_update(
+        self,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        obj_in: RatingCreate
+    ) -> Rating:
+        """
+        创建新评分或更新已有评分。
+
+        Args:
+            db: 数据库会话
+            user_id: 用户 ID
+            obj_in: 创建/更新数据
+
+        Returns:
+            创建或更新后的评分对象
+        """
+        existing = await self.get_user_rating_for_movie(
+            db, user_id=user_id, movie_id=obj_in.movie_id
+        )
+
+        if existing:
+            # 更新已有评分
+            existing.rating = obj_in.rating
+            if obj_in.comment is not None:
+                existing.comment = obj_in.comment
+            await db.commit()
+            await db.refresh(existing)
+            return existing
+
+        # 创建新评分
+        import time
+        db_obj = Rating(
+            user_id=user_id,
+            movie_id=obj_in.movie_id,
+            rating=obj_in.rating,
+            comment=obj_in.comment or "",
+            timestamp=int(time.time())
+        )
+        db.add(db_obj)
+        await db.commit()
+        await db.refresh(db_obj)
+        return db_obj
+
+
+# 单例实例
+rating_crud = CRUDRating(Rating)
