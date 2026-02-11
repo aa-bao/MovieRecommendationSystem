@@ -98,7 +98,7 @@ from app.api.v1 import (
     admin as v1_admin
 )
 
-# API v1 路由（新架构 - 薄层 + 服务层 + CRUD 层）
+# API v1 路由（ 薄层 + 服务层 + CRUD 层）
 app.include_router(v1_auth.router, prefix="/api/v1/auth", tags=["认证 v1"])
 app.include_router(v1_movies.router, prefix="/api/v1/movies", tags=["电影 v1"])
 app.include_router(v1_ratings.router, prefix="/api/v1/ratings", tags=["评分 v1"])
