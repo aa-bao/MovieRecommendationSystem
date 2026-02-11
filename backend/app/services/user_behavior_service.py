@@ -6,10 +6,11 @@
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
 from sqlalchemy import select, desc, func, and_
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.base import CRUDBase
-from app.models.user_history import UserHistory
+from app.models.user_history import UserHistory, BehaviorType
 from app.models.movie import Movie
 from app.schemas.user_history import UserHistoryCreate
 
@@ -40,7 +41,7 @@ class UserBehaviorService:
             and_(
                 UserHistory.user_id == user_id,
                 UserHistory.movie_id == movie_id,
-                UserHistory.behavior_type == 'collect'
+                UserHistory.behavior_type == BehaviorType.COLLECT
             )
         )
         collect_result = await db.execute(collect_stmt)
@@ -51,7 +52,7 @@ class UserBehaviorService:
             and_(
                 UserHistory.user_id == user_id,
                 UserHistory.movie_id == movie_id,
-                UserHistory.behavior_type == 'watch'
+                UserHistory.behavior_type == BehaviorType.WATCH
             )
         )
         watch_result = await db.execute(watch_stmt)
@@ -89,15 +90,17 @@ class UserBehaviorService:
             ValueError: 电影不存在时
         """
         # 验证电影存在
-        movie = await select(Movie).where(Movie.id == obj_in.movie_id)
-        movie_result = await db.execute(movie)
+        movie_stmt = select(Movie).where(Movie.id == obj_in.movie_id)
+        movie_result = await db.execute(movie_stmt)
         if not movie_result.scalar_one_or_none():
             raise ValueError("电影不存在")
 
         # browse/click - 1分钟内去重
-        if obj_in.behavior_type in ['browse', 'click']:
+        if obj_in.behavior_type in [BehaviorType.BROWSE, BehaviorType.CLICK]:
             one_minute_ago = datetime.utcnow() - timedelta(minutes=1)
-            check_stmt = select(UserHistory).where(
+            check_stmt = select(UserHistory).options(
+                selectinload(UserHistory.movie).selectinload(Movie.categories)
+            ).where(
                 and_(
                     UserHistory.user_id == user_id,
                     UserHistory.movie_id == obj_in.movie_id,
@@ -111,8 +114,10 @@ class UserBehaviorService:
                 return existing
 
         # watch/collect - 完全去重
-        if obj_in.behavior_type in ['watch', 'collect']:
-            check_stmt = select(UserHistory).where(
+        if obj_in.behavior_type in [BehaviorType.WATCH, BehaviorType.COLLECT]:
+            check_stmt = select(UserHistory).options(
+                selectinload(UserHistory.movie).selectinload(Movie.categories)
+            ).where(
                 and_(
                     UserHistory.user_id == user_id,
                     UserHistory.movie_id == obj_in.movie_id,
@@ -133,7 +138,15 @@ class UserBehaviorService:
         db.add(db_obj)
         await db.commit()
         await db.refresh(db_obj)
-        return db_obj
+        
+        # 重新查询以确保加载 movie 及其 categories 关系
+        # 这是为了避免在 Pydantic 序列化时出现 MissingGreenlet 错误
+        stmt = select(UserHistory).options(
+            selectinload(UserHistory.movie).selectinload(Movie.categories)
+        ).where(UserHistory.id == db_obj.id)
+        
+        result = await db.execute(stmt)
+        return result.scalar_one()
 
     async def delete_behavior(
         self,
@@ -150,16 +163,22 @@ class UserBehaviorService:
             db: 数据库会话
             user_id: 用户 ID
             movie_id: 电影 ID
-            behavior_type: 行为类型
+            behavior_type: 行为类型（字符串）
 
         Raises:
             ValueError: 行为记录不存在时
         """
+        # 将字符串转换为枚举
+        try:
+            behavior_enum = BehaviorType(behavior_type.lower())
+        except ValueError:
+            raise ValueError("无效的行为类型")
+
         stmt = select(UserHistory).where(
             and_(
                 UserHistory.user_id == user_id,
                 UserHistory.movie_id == movie_id,
-                UserHistory.behavior_type == behavior_type
+                UserHistory.behavior_type == behavior_enum
             )
         )
         result = await db.execute(stmt)
@@ -202,7 +221,9 @@ class UserBehaviorService:
 
         # 分页查询
         skip = (page - 1) * page_size
-        stmt = select(UserHistory).where(UserHistory.user_id == user_id)
+        stmt = select(UserHistory).options(
+            selectinload(UserHistory.movie).selectinload(Movie.categories)
+        ).where(UserHistory.user_id == user_id)
 
         if behavior_type:
             stmt = stmt.where(UserHistory.behavior_type == behavior_type)
@@ -225,7 +246,11 @@ class UserBehaviorService:
                     "poster_image": b.movie.poster_image,
                     "banner_image": b.movie.banner_image,
                     "director": b.movie.director,
+                    "writer": b.movie.writer,
                     "actors": b.movie.actors,
+                    "country": b.movie.country,
+                    "language": b.movie.language,
+                    "duration": b.movie.duration,
                     "description": b.movie.description,
                     "release_year": b.movie.release_year,
                     "avg_rating": b.movie.avg_rating,
