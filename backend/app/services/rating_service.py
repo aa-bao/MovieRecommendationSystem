@@ -209,6 +209,24 @@ class RatingService:
             db, user_id=user_id, movie_id=movie_id
         )
 
+    async def get_rating_distribution(
+        self,
+        db: AsyncSession,
+        *,
+        movie_id: int
+    ) -> dict:
+        """
+        获取电影的评分分布统计。
+
+        Args:
+            db: 数据库会话
+            movie_id: 电影 ID
+
+        Returns:
+            包含各星级评分百分比和总数的字典
+        """
+        return await rating_crud.get_rating_distribution(db, movie_id=movie_id)
+
     async def _refresh_movie_avg_rating(
         self,
         db: AsyncSession,

@@ -164,6 +164,59 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
         result = await db.execute(stmt)
         return {row[0] for row in result.all()}
 
+    async def get_rating_distribution(
+        self,
+        db: AsyncSession,
+        *,
+        movie_id: int
+    ) -> dict:
+        """
+        获取电影的评分分布统计。
+
+        Args:
+            db: 数据库会话
+            movie_id: 电影 ID
+
+        Returns:
+            包含各星级评分百分比和总数的字典
+        """
+        # 获取总评分数
+        total_stmt = select(func.count()).where(Rating.movie_id == movie_id)
+        total_result = await db.execute(total_stmt)
+        total = total_result.scalar() or 0
+
+        if total == 0:
+            return {
+                "total": 0,
+                "five_star_percent": 0,
+                "four_star_percent": 0,
+                "three_star_percent": 0,
+                "two_star_percent": 0,
+                "one_star_percent": 0
+            }
+
+        # 获取各星级数量
+        distribution = {}
+        for stars in range(1, 6):
+            stmt = select(func.count()).where(
+                and_(
+                    Rating.movie_id == movie_id,
+                    Rating.rating == stars
+                )
+            )
+            result = await db.execute(stmt)
+            count = result.scalar() or 0
+            distribution[stars] = (count / total) * 100
+
+        return {
+            "total": total,
+            "five_star_percent": round(distribution.get(5, 0), 1),
+            "four_star_percent": round(distribution.get(4, 0), 1),
+            "three_star_percent": round(distribution.get(3, 0), 1),
+            "two_star_percent": round(distribution.get(2, 0), 1),
+            "one_star_percent": round(distribution.get(1, 0), 1)
+        }
+
     async def create_or_update(
         self,
         db: AsyncSession,

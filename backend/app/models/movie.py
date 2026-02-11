@@ -29,9 +29,13 @@ class Movie(Base):
     )
 
     director: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    writer: Mapped[str | None] = mapped_column(String(500), nullable=True, comment="编剧")
     actors: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     release_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    country: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="制片国家/地区")
+    language: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="语言")
+    duration: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="片长（分钟）")
     avg_rating: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
 
     # 关系

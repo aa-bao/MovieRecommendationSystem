@@ -82,9 +82,13 @@ class MovieService:
                 "poster_image": movie.poster_image,
                 "banner_image": movie.banner_image,
                 "director": movie.director,
+                "writer": movie.writer,
                 "actors": movie.actors,
                 "description": movie.description,
                 "release_year": movie.release_year,
+                "country": movie.country,
+                "language": movie.language,
+                "duration": movie.duration,
                 "avg_rating": movie.avg_rating,
                 "categories": categories
             })
@@ -134,6 +138,9 @@ class MovieService:
             "actors": movie.actors,
             "description": movie.description,
             "release_year": movie.release_year,
+            "country": movie.country,
+            "language": movie.language,
+            "duration": movie.duration,
             "avg_rating": movie.avg_rating,
             "categories": categories
         }
@@ -166,9 +173,13 @@ class MovieService:
                 "poster_image": movie.poster_image,
                 "banner_image": movie.banner_image,
                 "director": movie.director,
+                "writer": movie.writer,
                 "actors": movie.actors,
                 "description": movie.description,
                 "release_year": movie.release_year,
+                "country": movie.country,
+                "language": movie.language,
+                "duration": movie.duration,
                 "avg_rating": movie.avg_rating,
                 "categories": categories
             })

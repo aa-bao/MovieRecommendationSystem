@@ -77,6 +77,22 @@ async def get_my_movie_rating(
     )
 
 
+@router.get("/{movie_id}/distribution", response_model=dict)
+async def get_rating_distribution(
+    movie_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    获取指定电影的评分分布统计。
+
+    不需要认证。
+    返回各星级的百分比分布和总评分数。
+    """
+    return await rating_service.get_rating_distribution(
+        db, movie_id=movie_id
+    )
+
+
 @router.delete("/{rating_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_rating(
     rating_id: int,

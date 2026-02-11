@@ -4,10 +4,8 @@ import { ratingsApi } from '@/api/ratings'
 import { behaviorApi } from '@/api/behavior'
 import { recommendationsApi } from '@/api/recommendations'
 import { userApi } from '@/api/user'
-import { useAuthStore } from './auth'
 
 export const useUserStore = defineStore('user', () => {
-  const authStore = useAuthStore()
   const myRatings = ref([])
   const behaviors = ref([])
   const stats = ref(null)
@@ -110,6 +108,8 @@ export const useUserStore = defineStore('user', () => {
     loading.value = true
     try {
       const response = await userApi.updateProfile(data)
+      const { useAuthStore } = await import('./auth')
+      const authStore = useAuthStore()
       authStore.user = response.data
       localStorage.setItem('user', JSON.stringify(response.data))
       return true
@@ -140,6 +140,8 @@ export const useUserStore = defineStore('user', () => {
     loading.value = true
     try {
       const response = await userApi.uploadAvatar(file)
+      const { useAuthStore } = await import('./auth')
+      const authStore = useAuthStore()
       authStore.user = response.data.user
       localStorage.setItem('user', JSON.stringify(response.data.user))
       return response.data.url

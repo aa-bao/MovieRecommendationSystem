@@ -1,15 +1,17 @@
 <template>
-  <div class="movie-grid">
-    <el-row :gutter="16">
-      <el-col v-for="movie in movies" :key="movie.id" :xs="12" :sm="8" :md="6" :lg="4" :xl="4">
-        <MovieCard :movie="movie" :show-rating="showRating" />
-      </el-col>
-    </el-row>
+  <div class="movie-grid-wrapper">
+    <div class="movie-grid">
+      <el-row :gutter="20" justify="center">
+        <el-col v-for="movie in movies" :key="movie.id" :xs="12" :sm="8" :md="6" :lg="4" :xl="4">
+          <MovieCard :movie="movie" :show-rating="showRating" />
+        </el-col>
+      </el-row>
 
-    <el-empty v-if="movies.length === 0 && !loading" description="暂无电影" />
+      <el-empty v-if="movies.length === 0 && !loading" description="暂无电影" />
 
-    <div v-if="loading" class="loading-container">
-      <el-skeleton :rows="3" animated />
+      <div v-if="loading" class="loading-container">
+        <el-skeleton :rows="3" animated />
+      </div>
     </div>
   </div>
 </template>
@@ -41,8 +43,20 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.movie-grid-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .movie-grid {
   width: 100%;
+  max-width: 1400px;
+}
+
+/* Add spacing between cards */
+:deep(.el-col) {
+  margin-bottom: var(--space-xl);
 }
 
 .loading-container {
