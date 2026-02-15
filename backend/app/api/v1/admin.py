@@ -5,12 +5,15 @@
 """
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db, get_current_admin
 from app.services.admin_service import admin_service
 from app.schemas.user import UserUpdate, AdminUserListResponse
 from app.models.user import User
+from app.models.movie import Movie
+from app.crud import movie_crud, comment_crud, user_crud
 
 
 router = APIRouter()
@@ -178,6 +181,155 @@ async def get_comments_admin(
         "page": page,
         "page_size": page_size
     }
+
+
+@router.get("/movies")
+async def get_movies_admin(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    title_cn: Optional[str] = Query(None, description="搜索中文标题"),
+    title_en: Optional[str] = Query(None, description="搜索英文标题"),
+    director: Optional[str] = Query(None, description="搜索导演"),
+    release_year: Optional[int] = Query(None, description="搜索上映年份"),
+    avg_rating: Optional[float] = Query(None, description="搜索最低平均评分"),
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员获取电影列表。
+    """
+    # 构建查询条件
+    stmt = select(Movie)
+
+    if title_cn:
+        stmt = stmt.where(Movie.title_cn.like(f"%{title_cn}%"))
+    if title_en:
+        stmt = stmt.where(Movie.title_en.like(f"%{title_en}%"))
+    if director:
+        stmt = stmt.where(Movie.director.like(f"%{director}%"))
+    if release_year:
+        stmt = stmt.where(Movie.release_year == release_year)
+    if avg_rating:
+        # 使用 JSON 字段中的 average_rating 进行筛选
+        stmt = stmt.where(func.json_extract(Movie.rating, "$.average_rating") >= avg_rating)
+
+    # 分页处理
+    total = await db.execute(select(func.count()).select_from(stmt))
+    total_count = total.scalar()
+
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    result = await db.execute(stmt)
+    movies = result.scalars().all()
+
+    # 转换为响应格式
+    items = []
+    for movie in movies:
+        # 获取电影分类
+        categories = []
+        if hasattr(movie, 'categories') and movie.categories:
+            categories = [cat.name for cat in movie.categories]
+
+        items.append({
+            "id": movie.id,
+            "title_cn": movie.title_cn,
+            "title_en": movie.title_en,
+            "director": movie.director,
+            "actors": movie.actors,
+            "release_year": movie.release_year,
+            "description": movie.description,
+            "poster_image": movie.poster_image,
+            "banner_image": movie.banner_image,
+            "rating": movie.rating,
+            "categories": categories
+        })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "page": page,
+        "page_size": page_size
+    }
+
+
+@router.post("/movies")
+async def create_movie_admin(
+    movie_data: dict,
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员创建电影。
+    """
+    try:
+        # 创建电影
+        movie = await movie_crud.create(db, obj_in=movie_data)
+        return {"message": "电影创建成功", "data": {"id": movie.id}}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"创建电影失败: {str(e)}"
+        )
+
+
+@router.put("/movies/{movie_id}")
+async def update_movie_admin(
+    movie_id: int,
+    movie_data: dict,
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员更新电影。
+    """
+    try:
+        # 检查电影是否存在
+        existing_movie = await movie_crud.get(db, movie_id)
+        if not existing_movie:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="电影不存在"
+            )
+
+        # 更新电影
+        await movie_crud.update(db, db_obj=existing_movie, obj_in=movie_data)
+        return {"message": "电影更新成功"}
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"更新电影失败: {str(e)}"
+        )
+
+
+@router.delete("/movies/{movie_id}")
+async def delete_movie_admin(
+    movie_id: int,
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员删除电影。
+    """
+    try:
+        # 检查电影是否存在
+        existing_movie = await movie_crud.get(db, movie_id)
+        if not existing_movie:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="电影不存在"
+            )
+
+        # 删除电影
+        await movie_crud.delete(db, id=movie_id)
+        return {"message": "电影删除成功"}
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"删除电影失败: {str(e)}"
+        )
 
 
 @router.delete("/comments/{comment_id}")

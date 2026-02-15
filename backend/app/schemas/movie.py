@@ -21,7 +21,7 @@ class MovieResponse(BaseModel):
     country: Optional[str] = Field(None, description="制片国家/地区")
     language: Optional[str] = Field(None, description="语言")
     duration: Optional[int] = Field(None, description="片长（分钟）")
-    avg_rating: float = Field(..., description="平均评分")
+    rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     categories: List[str] = Field(default_factory=list, description="电影分类")
 
     @field_validator('categories', mode='before')
@@ -75,7 +75,7 @@ class MovieCreate(BaseModel):
     country: Optional[str] = Field(None, max_length=255, description="制片国家/地区")
     language: Optional[str] = Field(None, max_length=255, description="语言")
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
-    avg_rating: Optional[float] = Field(0.0, ge=0, le=5, description="平均评分")
+    rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     categories: Optional[List[str]] = Field(default_factory=list, description="电影分类列表")
 
 
@@ -94,5 +94,5 @@ class MovieUpdate(BaseModel):
     country: Optional[str] = Field(None, max_length=255, description="制片国家/地区")
     language: Optional[str] = Field(None, max_length=255, description="语言")
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
-    avg_rating: Optional[float] = Field(None, ge=0, le=5, description="平均评分")
+    rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     categories: Optional[List[str]] = Field(None, description="电影分类列表")

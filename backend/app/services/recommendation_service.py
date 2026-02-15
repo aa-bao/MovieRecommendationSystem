@@ -170,7 +170,7 @@ class RecommendationService:
                 banner_image=movie.banner_image,
                 predicted_score=None,
                 reason="基于全局评分的热门电影",
-                avg_rating=movie.avg_rating,
+                avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
             )

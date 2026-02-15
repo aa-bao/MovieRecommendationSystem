@@ -130,6 +130,10 @@ class Settings(BaseConfig):
     def port(self) -> int:
         return self.server.port
 
+    @property
+    def reload(self) -> bool:
+        return self.server.reload
+
 
 @lru_cache()
 def get_settings() -> Settings:

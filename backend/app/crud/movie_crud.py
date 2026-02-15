@@ -62,8 +62,9 @@ class CRUDMovie(CRUDBase[Movie, MovieCreate, MovieUpdate]):
         Returns:
             电影列表
         """
-        # TODO: 可以添加 min_ratings 过滤，需要关联 rating 表
-        stmt = select(Movie).order_by(Movie.avg_rating.desc()).limit(limit)
+        # 使用 JSON 字段中的 average_rating 进行排序
+        from sqlalchemy import func
+        stmt = select(Movie).order_by(func.json_extract(Movie.rating, "$.average_rating").desc()).limit(limit)
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
@@ -163,7 +164,10 @@ class CRUDMovie(CRUDBase[Movie, MovieCreate, MovieUpdate]):
         """
         movie = await self.get(db, movie_id)
         if movie:
-            movie.avg_rating = float(avg_rating)
+            # 更新 rating 字段中的 average_rating
+            if movie.rating is None:
+                movie.rating = {}
+            movie.rating['average_rating'] = round(float(avg_rating), 2)
             await db.commit()
             await db.refresh(movie)
         return movie

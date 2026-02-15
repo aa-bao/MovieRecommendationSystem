@@ -253,7 +253,7 @@ class UserBehaviorService:
                     "duration": b.movie.duration,
                     "description": b.movie.description,
                     "release_year": b.movie.release_year,
-                    "avg_rating": b.movie.avg_rating,
+                    "rating": b.movie.rating,
                     "categories": categories
                 }
 

@@ -54,9 +54,9 @@ class MovieService:
                 )
             )
 
-        # 评分筛选
+        # 评分筛选 - 从 rating JSON 字段中获取 average_rating
         if min_rating is not None:
-            stmt = stmt.where(Movie.avg_rating >= min_rating)
+            stmt = stmt.where(func.json_extract(Movie.rating, "$.average_rating") >= min_rating)
 
         # 获取总数
         count_stmt = select(func.count()).select_from(stmt.subquery())
@@ -89,7 +89,7 @@ class MovieService:
                 "country": movie.country,
                 "language": movie.language,
                 "duration": movie.duration,
-                "avg_rating": movie.avg_rating,
+                "rating": movie.rating,
                 "categories": categories
             })
 
@@ -135,13 +135,14 @@ class MovieService:
             "poster_image": movie.poster_image,
             "banner_image": movie.banner_image,
             "director": movie.director,
+            "writer": movie.writer,
             "actors": movie.actors,
             "description": movie.description,
             "release_year": movie.release_year,
             "country": movie.country,
             "language": movie.language,
             "duration": movie.duration,
-            "avg_rating": movie.avg_rating,
+            "rating": movie.rating,
             "categories": categories
         }
 
@@ -180,7 +181,7 @@ class MovieService:
                 "country": movie.country,
                 "language": movie.language,
                 "duration": movie.duration,
-                "avg_rating": movie.avg_rating,
+                "rating": movie.rating,
                 "categories": categories
             })
 
@@ -334,6 +335,20 @@ class MovieService:
         stmt = delete_stmt(Category).where(Category.movie_id == movie_id)
         await db.execute(stmt)
         await db.commit()
+
+    async def get_all_categories(self, db: AsyncSession) -> List[str]:
+        """
+        获取所有电影分类。
+
+        Args:
+            db: 数据库会话
+
+        Returns:
+            分类名称列表
+        """
+        stmt = select(Category.name).distinct()
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
 
 
 # 单例实例

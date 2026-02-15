@@ -94,7 +94,7 @@ class AdminService:
                     "id": m.id,
                     "title_cn": m.title_cn,
                     "title_en": m.title_en,
-                    "avg_rating": m.avg_rating
+                    "rating": m.rating
                 }
                 for m in hot_movies
             ]

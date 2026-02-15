@@ -112,7 +112,8 @@ class RecommendationEngine:
         limit: int = 10,
     ) -> List[RecommendationResponse]:
         """获取热门电影 (冷启动 fallback)。"""
-        stmt = select(Movie).order_by(Movie.avg_rating.desc()).limit(limit)
+        from sqlalchemy import func
+        stmt = select(Movie).order_by(func.json_extract(Movie.rating, "$.average_rating").desc()).limit(limit)
         result = await session.execute(stmt)
         movies = result.scalars().all()
 
@@ -126,7 +127,7 @@ class RecommendationEngine:
                 banner_image=movie.banner_image,
                 predicted_score=None,
                 reason="基于全局评分的热门电影",
-                avg_rating=movie.avg_rating,
+                avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
             )
@@ -222,7 +223,7 @@ class RecommendationEngine:
                 banner_image=movie.banner_image,
                 predicted_score=round(final_score, 2),
                 reason="基于您的观看历史",
-                avg_rating=movie.avg_rating,
+                avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
             )
@@ -266,7 +267,7 @@ class RecommendationEngine:
                 banner_image=movie.banner_image,
                 predicted_score=daily_rec.predicted_score,
                 reason=f"基于 {daily_rec.recommendation_date} 的智能推荐",
-                avg_rating=movie.avg_rating,
+                avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
             )

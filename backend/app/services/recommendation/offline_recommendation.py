@@ -402,7 +402,7 @@ class OfflineRecommendationService:
                 movie.id: {
                     'id': movie.id,
                     'title_cn': movie.title_cn,
-                    'avg_rating': movie.avg_rating or 0,
+                    'avg_rating': movie.rating.get('average_rating') if movie.rating else 0,
                 }
                 for movie in movies
             }

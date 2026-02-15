@@ -1,7 +1,8 @@
 """
 电影 ORM 模型。
 """
-from sqlalchemy import String, Integer, Float, Text
+from sqlalchemy import String, Integer, Text
+from sqlalchemy.dialects.mysql import JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,7 +37,7 @@ class Movie(Base):
     country: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="制片国家/地区")
     language: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="语言")
     duration: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="片长（分钟）")
-    avg_rating: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    rating: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="评分数据（JSON格式）")
 
     # 关系
     categories: Mapped[list["Category"]] = relationship(

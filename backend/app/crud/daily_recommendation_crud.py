@@ -71,7 +71,7 @@ class CRUDDailyRecommendation(CRUDBase[DailyRecommendation, None, None]):
                 banner_image=movie.banner_image,
                 predicted_score=daily_rec.predicted_score,
                 reason=f"基于 {daily_rec.recommendation_date} 的智能推荐",
-                avg_rating=movie.avg_rating,
+                avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
             )

@@ -5,7 +5,7 @@
 """
 from typing import List, Dict, Set, Optional
 from collections import Counter
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.movie import Movie
@@ -200,7 +200,7 @@ class ContentBasedRecommender:
             .where(
                 and_(
                     ~Movie.id.in_(watched_ids) if watched_ids else True,
-                    Movie.avg_rating >= min_avg_rating
+                    func.json_extract(Movie.rating, "$.average_rating") >= min_avg_rating
                 )
             )
         )
