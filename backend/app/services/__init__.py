@@ -8,7 +8,6 @@ from app.services.training_service import training_service, train_model
 from app.services.rating_service import rating_service
 from app.services.recommendation_service import recommendation_service
 from app.services.user_service import user_service
-from app.services.comment_service import comment_service
 from app.services.auth_service import auth_service
 from app.services.movie_service import movie_service
 from app.services.user_behavior_service import user_behavior_service
@@ -21,7 +20,6 @@ __all__ = [
     "rating_service",
     "recommendation_service",
     "user_service",
-    "comment_service",
     "auth_service",
     "movie_service",
     "user_behavior_service",

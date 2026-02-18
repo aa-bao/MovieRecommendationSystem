@@ -37,17 +37,17 @@ async def get_movies(
     )
 
 
-@router.get("/categories")
-async def get_categories(
+@router.get("/genres")
+async def get_genres(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    获取所有电影分类。
+    获取所有电影类型。
 
-    返回电影库中存在的所有分类名称列表。
+    返回电影库中存在的所有类型名称列表。
     """
-    categories = await movie_service.get_all_categories(db)
-    return {"data": categories}
+    genres = await movie_service.get_all_genres(db)
+    return {"data": genres}
 
 
 @router.get("/{movie_id}", response_model=MovieResponse)
@@ -140,16 +140,3 @@ async def delete_movie(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(e)
         )
-
-
-@router.get("/categories")
-async def get_categories(
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    获取所有电影分类。
-
-    返回电影库中存在的所有分类名称列表。
-    """
-    categories = await movie_service.get_all_categories(db)
-    return {"data": categories}

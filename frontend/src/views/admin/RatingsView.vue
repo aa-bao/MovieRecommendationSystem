@@ -195,6 +195,7 @@ onMounted(() => {
 .ratings-view {
   max-width: 1600px;
   margin: 0 auto;
+  padding-top: 80px; /* 为导航栏留出空间 */
 }
 
 .page-header {

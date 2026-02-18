@@ -55,6 +55,8 @@
   --text-4xl: 36px;
   --text-5xl: 48px;
   --text-6xl: 64px;
+  --text-7xl: 72px;
+  --text-8xl: 80px;
 
   /* ==================== 间距系统 ==================== */
   --space-xs: 4px;

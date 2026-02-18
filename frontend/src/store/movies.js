@@ -6,6 +6,7 @@ export const useMoviesStore = defineStore('movies', () => {
   const movies = ref([])
   const currentMovie = ref(null)
   const hotMovies = ref([])
+  const categories = ref([])
   const loading = ref(false)
   const total = ref(0)
   const currentPage = ref(1)
@@ -61,6 +62,21 @@ export const useMoviesStore = defineStore('movies', () => {
     }
   }
 
+  // Fetch categories
+  const fetchCategories = async () => {
+    try {
+      const response = await moviesApi.getCategories()
+      console.log('Categories response:', response)
+      console.log('Categories data:', response.data)
+      // 后端返回的格式是 { "data": ["剧情", "动画", "奇幻", ...] }
+      categories.value = response.data.data || []
+      return response.data.data || []
+    } catch (error) {
+      console.error('Failed to fetch categories:', error)
+      return []
+    }
+  }
+
   // Set page
   const setPage = (page) => {
     currentPage.value = page
@@ -79,6 +95,7 @@ export const useMoviesStore = defineStore('movies', () => {
     movies,
     currentMovie,
     hotMovies,
+    categories,
     loading,
     total,
     currentPage,
@@ -87,6 +104,7 @@ export const useMoviesStore = defineStore('movies', () => {
     fetchMovies,
     fetchMovieDetail,
     fetchHotMovies,
+    fetchCategories,
     setPage,
     reset
   }

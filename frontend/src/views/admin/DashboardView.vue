@@ -106,7 +106,7 @@
               <el-tag size="small" type="warning">
                 <div class="rating-tag-content">
                   <el-icon><Star /></el-icon>
-                  <span>{{ movie.avg_rating?.toFixed(1) || '0.0' }}</span>
+                  <span>{{ movie.rating?.average_rating?.toFixed(2) || '0.00' }}</span>
                 </div>
               </el-tag>
             </div>
@@ -188,6 +188,7 @@ onMounted(() => {
 .dashboard-view {
   max-width: 1600px;
   margin: 0 auto;
+  padding-top: 80px; /* 为导航栏留出空间 */
 }
 
 .dashboard-header {

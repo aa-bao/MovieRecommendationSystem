@@ -9,11 +9,10 @@ from sqlalchemy import select, func, delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
-from app.crud import user_crud, movie_crud, rating_crud, comment_crud
+from app.crud import user_crud, movie_crud, rating_crud
 from app.models.user import User
 from app.models.movie import Movie
 from app.models.rating import Rating
-from app.models.comment import Comment
 from app.models.user_history import UserHistory
 from app.schemas.user import UserUpdate
 

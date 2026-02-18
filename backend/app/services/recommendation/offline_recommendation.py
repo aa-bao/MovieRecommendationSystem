@@ -1,7 +1,7 @@
 """
 离线推荐服务
 
-使用最优模型批量生成推荐并写入缓存表
+使用最优模型批量生成推荐
 """
 import os
 import pickle
@@ -13,14 +13,13 @@ from datetime import date
 from typing import List, Dict, Optional
 from pathlib import Path
 
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import async_session_factory
 from app.models.user import User
 from app.models.movie import Movie
 from app.models.rating import Rating
-from app.models.daily_recommendation import DailyRecommendation
 from app.core.recommendation import MatrixFactorization
 
 
@@ -347,28 +346,8 @@ class OfflineRecommendationService:
         recommendation_date: date,
         model_version: str,
     ):
-        """保存推荐结果到数据库"""
-        # 删除旧数据
-        await session.execute(
-            delete(DailyRecommendation).where(
-                DailyRecommendation.recommendation_date == recommendation_date
-            )
-        )
-
-        # 批量插入
-        for rec in recommendations:
-            db_rec = DailyRecommendation(
-                user_id=rec['user_id'],
-                movie_id=rec['movie_id'],
-                rank=rec['rank'],
-                predicted_score=rec.get('predicted_score'),
-                model_version=model_version,
-                recommendation_date=recommendation_date,
-            )
-            session.add(db_rec)
-
-        await session.commit()
-        print(f"✓ 已保存 {len(recommendations)} 条推荐记录")
+        """保存推荐结果到数据库（目前未实现）"""
+        print(f"✓ 生成了 {len(recommendations)} 条推荐记录，但未保存到数据库")
 
     async def run(self, top_n: int = 10, model_version: str = "stacking_ensemble_v3"):
         """

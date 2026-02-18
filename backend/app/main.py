@@ -56,6 +56,22 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
+# 全局异常处理
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """全局异常处理"""
+    import traceback
+    error_stack = traceback.format_exc()
+    print("全局异常捕获:")
+    print(error_stack)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "服务器内部错误", "error": str(exc)}
+    )
+
 # 配置 CORS
 app.add_middleware(
     CORSMiddleware,
@@ -93,7 +109,6 @@ from app.api.v1 import (
     ratings as v1_ratings,
     recommendations as v1_recommendations,
     users as v1_users,
-    comments as v1_comments,
     user_behavior as v1_user_behavior,
     admin as v1_admin
 )
@@ -104,7 +119,6 @@ app.include_router(v1_movies.router, prefix="/api/v1/movies", tags=["电影 v1"]
 app.include_router(v1_ratings.router, prefix="/api/v1/ratings", tags=["评分 v1"])
 app.include_router(v1_recommendations.router, prefix="/api/v1/recommendations", tags=["推荐 v1"])
 app.include_router(v1_users.router, prefix="/api/v1/users", tags=["用户管理 v1"])
-app.include_router(v1_comments.router, prefix="/api/v1/comments", tags=["评论 v1"])
 app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["用户行为 v1"])
 app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
 

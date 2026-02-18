@@ -26,6 +26,24 @@
       </nav>
 
       <div class="user-actions">
+        <el-button
+          type="text"
+          class="action-btn"
+          @click="handleSearch"
+          title="搜索"
+        >
+          <el-icon><Search /></el-icon>
+        </el-button>
+        <el-button
+          type="text"
+          class="action-btn"
+          @click="handleHistory"
+          :disabled="!authStore.isAuthenticated"
+          :title="authStore.isAuthenticated ? '历史记录' : '请登录查看历史记录'"
+        >
+          <el-icon><Clock /></el-icon>
+        </el-button>
+
         <template v-if="authStore.isAuthenticated">
           <el-dropdown @command="handleCommand">
             <span class="user-dropdown">
@@ -50,7 +68,7 @@
           </el-dropdown>
         </template>
         <template v-else>
-          <el-button type="primary" @click="router.push('/auth')">
+          <el-button type="primary" @click="router.push('/auth')" class="login-btn">
             登录 / 注册
           </el-button>
         </template>
@@ -61,7 +79,7 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import { Film, ArrowDown, Setting } from '@element-plus/icons-vue'
+import { Film, ArrowDown, Setting, Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../store/auth'
 
@@ -92,18 +110,31 @@ const handleCommand = async (command) => {
       break
   }
 }
+
+const handleSearch = () => {
+  router.push('/movies')
+}
+
+const handleHistory = () => {
+  if (authStore.isAuthenticated) {
+    router.push('/profile')
+  } else {
+    ElMessage.warning('请登录后查看历史记录')
+  }
+}
 </script>
 
 <style scoped>
 .app-header {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: var(--z-sticky);
-  background: var(--glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: rgba(10, 10, 10, 0.8);
   border-bottom: 1px solid var(--glass-border);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  transition: all var(--transition-smooth);
 }
 
 .header-container {
@@ -191,6 +222,30 @@ const handleCommand = async (command) => {
 .user-actions {
   display: flex;
   align-items: center;
+  gap: var(--space-sm);
+}
+
+.action-btn {
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  transition: all var(--transition-base);
+  padding: var(--space-xs);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+
+.action-btn:hover:not(:disabled) {
+  color: var(--text-gold);
+  background: var(--cinema-gray);
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .user-dropdown {
@@ -216,17 +271,39 @@ const handleCommand = async (command) => {
   font-size: var(--text-sm);
 }
 
-.el-button--primary {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-muted)) !important;
+.login-btn {
+  background: linear-gradient(135deg, #d4af37, #f7ef8a) !important;
   border: none;
   padding: var(--space-sm) var(--space-lg);
   font-weight: 600;
   letter-spacing: 0.5px;
+  border-radius: var(--radius-md);
+  transition: all var(--transition-smooth);
+  color: #0a0a0a !important;
+  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+  position: relative;
+  overflow: hidden;
 }
 
-.el-button--primary:hover {
+.login-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.5s;
+}
+
+.login-btn:hover::before {
+  left: 100%;
+}
+
+.login-btn:hover {
   transform: translateY(-2px);
-  box-shadow: var(--glow-gold) !important;
+  box-shadow: 0 6px 25px rgba(212, 175, 55, 0.5) !important;
+  background: linear-gradient(135deg, #f7ef8a, #d4af37) !important;
 }
 
 @media (max-width: 768px) {

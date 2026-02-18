@@ -38,11 +38,9 @@ class Movie(Base):
     language: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="语言")
     duration: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="片长（分钟）")
     rating: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="评分数据（JSON格式）")
+    genres: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="电影类型（如：剧情/动画/奇幻）")
 
     # 关系
-    categories: Mapped[list["Category"]] = relationship(
-        "Category", back_populates="movie", cascade="all, delete-orphan"
-    )
     ratings: Mapped[list["Rating"]] = relationship(
         "Rating", back_populates="movie", cascade="all, delete-orphan"
     )

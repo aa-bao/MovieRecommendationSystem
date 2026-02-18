@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import movie_crud
 from app.models.movie import Movie
-from app.models.category import Category
 from app.schemas.movie import MovieCreate, MovieUpdate
 
 
@@ -71,10 +70,9 @@ class MovieService:
         result = await db.execute(stmt)
         movies = result.scalars().all()
 
-        # 为每部电影加载分类
+        # 构建返回数据
         items = []
         for movie in movies:
-            categories = await self._get_movie_categories(db, movie.id)
             items.append({
                 "id": movie.id,
                 "title_cn": movie.title_cn,
@@ -90,7 +88,7 @@ class MovieService:
                 "language": movie.language,
                 "duration": movie.duration,
                 "rating": movie.rating,
-                "categories": categories
+                "genres": movie.genres  # 使用 genres 字段代替 categories
             })
 
         total_pages = (total + page_size - 1) // page_size if total > 0 else 0
@@ -126,8 +124,6 @@ class MovieService:
         if not movie:
             raise ValueError("电影不存在")
 
-        categories = await self._get_movie_categories(db, movie_id)
-
         return {
             "id": movie.id,
             "title_cn": movie.title_cn,
@@ -143,7 +139,7 @@ class MovieService:
             "language": movie.language,
             "duration": movie.duration,
             "rating": movie.rating,
-            "categories": categories
+            "genres": movie.genres
         }
 
     async def get_hot_movies(
@@ -166,7 +162,6 @@ class MovieService:
 
         items = []
         for movie in movies:
-            categories = await self._get_movie_categories(db, movie.id)
             items.append({
                 "id": movie.id,
                 "title_cn": movie.title_cn,
@@ -182,7 +177,7 @@ class MovieService:
                 "language": movie.language,
                 "duration": movie.duration,
                 "rating": movie.rating,
-                "categories": categories
+                "genres": movie.genres
             })
 
         return items
@@ -203,16 +198,12 @@ class MovieService:
         Returns:
             创建的电影对象
         """
-        # 创建电影
+        # 创建电影 - 现在包含 genres 字段
         movie_data = obj_in.model_dump(exclude={"categories"})
         movie = Movie(**movie_data)
         db.add(movie)
         await db.commit()
         await db.refresh(movie)
-
-        # 添加分类
-        if obj_in.categories:
-            await self._add_movie_categories(db, movie.id, obj_in.categories)
 
         return movie
 
@@ -241,21 +232,13 @@ class MovieService:
         if not movie:
             raise ValueError("电影不存在")
 
-        # 更新电影基本信息
+        # 更新电影基本信息 - 现在包含 genres 字段
         update_data = obj_in.model_dump(exclude_unset=True, exclude={"categories"})
         if update_data:
             for field, value in update_data.items():
                 setattr(movie, field, value)
             await db.commit()
             await db.refresh(movie)
-
-        # 更新分类
-        if obj_in.categories is not None:
-            # 删除旧分类
-            await self._delete_movie_categories(db, movie_id)
-            # 添加新分类
-            if obj_in.categories:
-                await self._add_movie_categories(db, movie_id, obj_in.categories)
 
         return movie
 
@@ -281,74 +264,28 @@ class MovieService:
 
         await movie_crud.delete(db, id=movie_id)
 
-    async def _get_movie_categories(
-        self,
-        db: AsyncSession,
-        movie_id: int
-    ) -> List[str]:
+    async def get_all_genres(self, db: AsyncSession) -> List[str]:
         """
-        获取电影的分类。
-
-        Args:
-            db: 数据库会话
-            movie_id: 电影 ID
-
-        Returns:
-            分类名称列表
-        """
-        stmt = select(Category.name).where(Category.movie_id == movie_id)
-        result = await db.execute(stmt)
-        return list(result.scalars().all())
-
-    async def _add_movie_categories(
-        self,
-        db: AsyncSession,
-        movie_id: int,
-        category_names: List[str]
-    ) -> None:
-        """
-        为电影添加分类。
-
-        Args:
-            db: 数据库会话
-            movie_id: 电影 ID
-            category_names: 分类名称列表
-        """
-        for category_name in category_names:
-            category = Category(movie_id=movie_id, name=category_name)
-            db.add(category)
-        await db.commit()
-
-    async def _delete_movie_categories(
-        self,
-        db: AsyncSession,
-        movie_id: int
-    ) -> None:
-        """
-        删除电影的所有分类。
-
-        Args:
-            db: 数据库会话
-            movie_id: 电影 ID
-        """
-        from sqlalchemy import delete as delete_stmt
-        stmt = delete_stmt(Category).where(Category.movie_id == movie_id)
-        await db.execute(stmt)
-        await db.commit()
-
-    async def get_all_categories(self, db: AsyncSession) -> List[str]:
-        """
-        获取所有电影分类。
+        获取所有电影类型。
 
         Args:
             db: 数据库会话
 
         Returns:
-            分类名称列表
+            类型名称列表
         """
-        stmt = select(Category.name).distinct()
+        stmt = select(Movie.genres).where(Movie.genres.isnot(None))
         result = await db.execute(stmt)
-        return list(result.scalars().all())
+        genres_set = set()
+        for row in result.scalars().all():
+            if row:
+                # 分割类型字符串（如 "剧情/喜剧"）
+                genres = row.split("/")
+                for genre in genres:
+                    genre = genre.strip()
+                    if genre:
+                        genres_set.add(genre)
+        return sorted(list(genres_set))
 
 
 # 单例实例

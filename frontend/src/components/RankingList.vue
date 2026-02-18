@@ -14,9 +14,9 @@
           <h3 class="movie-title">{{ movie.title_cn || movie.title_en }}</h3>
           <div class="movie-meta">
             <span class="year" v-if="movie.release_year">{{ movie.release_year }}</span>
-            <div class="rating" v-if="movie.avg_rating > 0">
+            <div class="rating" v-if="movie.rating && movie.rating.average_rating > 0">
               <el-icon><StarFilled /></el-icon>
-              <span>{{ movie.avg_rating.toFixed(1) }}</span>
+              <span>{{ movie.rating.average_rating.toFixed(2) }}</span>
             </div>
           </div>
           <div class="movie-desc" v-if="movie.description">

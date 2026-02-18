@@ -22,27 +22,7 @@ class MovieResponse(BaseModel):
     language: Optional[str] = Field(None, description="语言")
     duration: Optional[int] = Field(None, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
-    categories: List[str] = Field(default_factory=list, description="电影分类")
-
-    @field_validator('categories', mode='before')
-    @classmethod
-    def serialize_categories(cls, v):
-        if not v:
-            return []
-        # 如果是对象列表（ORM 模型），提取 name
-        if isinstance(v, list) and v:
-            # 检查第一个元素是否是字符串
-            if isinstance(v[0], str):
-                return v
-            # 检查是否有 name 属性
-            if hasattr(v[0], 'name'):
-                return [c.name for c in v]
-            # 处理可能是 SQLALchemy InstrumentedList 或其他类似列表的情况
-            try:
-                 return [c.name for c in v]
-            except:
-                 pass
-        return v
+    genres: Optional[str] = Field(None, description="电影类型（如：剧情/动画/奇幻）")
 
     class Config:
         from_attributes = True
@@ -76,6 +56,7 @@ class MovieCreate(BaseModel):
     language: Optional[str] = Field(None, max_length=255, description="语言")
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
+    genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
     categories: Optional[List[str]] = Field(default_factory=list, description="电影分类列表")
 
 
@@ -95,4 +76,5 @@ class MovieUpdate(BaseModel):
     language: Optional[str] = Field(None, max_length=255, description="语言")
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
+    genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
     categories: Optional[List[str]] = Field(None, description="电影分类列表")

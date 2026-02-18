@@ -84,7 +84,7 @@
             <el-tag type="warning">
               <div class="rating-tag-content">
                 <el-icon><Star /></el-icon>
-                <span>{{ row.avg_rating?.toFixed(1) || '0.0' }}</span>
+                <span>{{ row.rating?.average_rating?.toFixed(2) || '0.00' }}</span>
               </div>
             </el-tag>
           </template>
@@ -588,6 +588,7 @@ onMounted(() => {
 .movies-view {
   max-width: 1600px;
   margin: 0 auto;
+  padding-top: 80px; /* 为导航栏留出空间 */
 }
 
 .page-header {

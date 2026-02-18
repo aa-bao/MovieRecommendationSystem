@@ -19,9 +19,9 @@
           <div class="carousel-info">
             <h3>{{ displayTitle(movie) }}</h3>
             <p v-if="movie.description" class="description">{{ movie.description }}</p>
-            <div class="rating" v-if="movie.avg_rating > 0">
+            <div class="rating" v-if="movie.rating && movie.rating.average_rating > 0">
               <el-icon><Star /></el-icon>
-              {{ movie.avg_rating.toFixed(1) }}
+              {{ movie.rating.average_rating.toFixed(2) }}
             </div>
           </div>
         </div>

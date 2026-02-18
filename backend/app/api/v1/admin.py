@@ -13,7 +13,7 @@ from app.services.admin_service import admin_service
 from app.schemas.user import UserUpdate, AdminUserListResponse
 from app.models.user import User
 from app.models.movie import Movie
-from app.crud import movie_crud, comment_crud, user_crud
+from app.crud import movie_crud, user_crud
 
 
 router = APIRouter()
@@ -138,51 +138,6 @@ async def delete_rating_admin(
         )
 
 
-@router.get("/comments")
-async def get_comments_admin(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
-    movie_name: Optional[str] = Query(None, description="搜索电影名称"),
-    username: Optional[str] = Query(None, description="搜索用户名"),
-    current_admin: User = Depends(get_current_admin),
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    管理员获取评论列表。
-    """
-    from app.services.comment_service import comment_service
-    from app.models.movie import Movie
-    from app.models.user import User as UserModel
-    from sqlalchemy import or_
-    import asyncio
-
-    # 简化处理：获取所有评论
-    comments = await comment_crud.get_multi(db, skip=0, limit=100)
-
-    items = []
-    for comment in comments[:page_size]:
-        # 获取用户名和电影标题
-        user = await user_crud.get(db, comment.user_id)
-        movie = await movie_crud.get(db, comment.movie_id)
-
-        items.append({
-            "id": comment.id,
-            "user_id": comment.user_id,
-            "username": user.username if user else "未知用户",
-            "movie_id": comment.movie_id,
-            "movie_title": movie.title_cn if movie else "未知电影",
-            "content": comment.content,
-            "create_time": comment.create_time.isoformat() if comment.create_time else None
-        })
-
-    return {
-        "items": items,
-        "total": len(items),
-        "page": page,
-        "page_size": page_size
-    }
-
-
 @router.get("/movies")
 async def get_movies_admin(
     page: int = Query(1, ge=1),
@@ -224,11 +179,6 @@ async def get_movies_admin(
     # 转换为响应格式
     items = []
     for movie in movies:
-        # 获取电影分类
-        categories = []
-        if hasattr(movie, 'categories') and movie.categories:
-            categories = [cat.name for cat in movie.categories]
-
         items.append({
             "id": movie.id,
             "title_cn": movie.title_cn,
@@ -240,7 +190,7 @@ async def get_movies_admin(
             "poster_image": movie.poster_image,
             "banner_image": movie.banner_image,
             "rating": movie.rating,
-            "categories": categories
+            "genres": movie.genres
         })
 
     return {
@@ -332,20 +282,3 @@ async def delete_movie_admin(
         )
 
 
-@router.delete("/comments/{comment_id}")
-async def delete_comment_admin(
-    comment_id: int,
-    current_admin: User = Depends(get_current_admin),
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    管理员删除评论。
-    """
-    try:
-        await comment_crud.delete(db, id=comment_id)
-        return {"message": "评论删除成功"}
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="评论不存在"
-        )

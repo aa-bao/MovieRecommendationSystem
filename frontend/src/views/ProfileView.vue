@@ -290,6 +290,7 @@ const formatDateTime = (dateString) => {
 .profile-view {
   min-height: calc(100vh - 80px);
   padding: var(--space-2xl) var(--space-xl);
+  padding-top: calc(var(--space-2xl) + 80px); /* 为导航栏留出空间 */
 }
 
 .container {

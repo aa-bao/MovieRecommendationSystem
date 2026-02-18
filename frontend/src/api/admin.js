@@ -82,22 +82,6 @@ export const deleteRating = (ratingId) => {
   return api.delete(`/admin/ratings/${ratingId}`)
 }
 
-// ==================== 评论管理 ====================
-
-/**
- * 获取评论列表（管理员）
- */
-export const getComments = (params) => {
-  return api.get('/admin/comments', { params })
-}
-
-/**
- * 删除评论（管理员）
- */
-export const deleteComment = (commentId) => {
-  return api.delete(`/admin/comments/${commentId}`)
-}
-
 // ==================== 聚合导出 ====================
 
 /**
@@ -121,8 +105,4 @@ export const adminApi = {
   // 评分管理
   getRatings,
   deleteRating,
-
-  // 评论管理
-  getComments,
-  deleteComment,
 }
