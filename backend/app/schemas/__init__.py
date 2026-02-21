@@ -5,7 +5,7 @@ from app.schemas.user import UserCreate, UserLogin, UserResponse, Token
 from app.schemas.movie import MovieResponse, MovieListResponse
 from app.schemas.rating import RatingCreate, RatingResponse
 from app.schemas.recommendation import RecommendationResponse
-from app.schemas.user_history import UserHistoryCreate, UserHistoryResponse
+from app.schemas.user_behavior import UserHistoryCreate, UserHistoryResponse
 from app.schemas.common import PaginatedResponse
 
 __all__ = [

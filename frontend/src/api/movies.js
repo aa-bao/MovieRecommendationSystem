@@ -13,7 +13,7 @@ export const moviesApi = {
   getHotMovies: (limit = 10) =>
     api.get('/movies/trending/hot', { params: { limit } }),
 
-  // Get all categories
-  getCategories: () =>
-    api.get('/movies/categories')
+  // Get all genres
+  getGenres: () =>
+    api.get('/movies/genres')
 }

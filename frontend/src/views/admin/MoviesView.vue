@@ -65,16 +65,16 @@
         <el-table-column prop="director" label="导演" width="120" />
         <el-table-column prop="release_year" label="年份" width="80" />
 
-        <el-table-column label="分类" width="150">
+        <el-table-column label="类型" width="150">
           <template #default="{ row }">
             <el-tag
-              v-for="cat in row.categories?.slice(0, 2)"
-              :key="cat"
+              v-for="genre in row.genres?.slice(0, 2)"
+              :key="genre"
               size="small"
               type="success"
               style="margin-right: 4px"
             >
-              {{ cat }}
+              {{ genre }}
             </el-tag>
           </template>
         </el-table-column>
@@ -146,11 +146,11 @@
           <el-input-number v-model="movieForm.release_year" :min="1900" :max="2100" />
         </el-form-item>
 
-        <el-form-item label="分类">
+        <el-form-item label="类型">
           <el-select
-            v-model="movieForm.categories"
+            v-model="movieForm.genres"
             multiple
-            placeholder="选择分类"
+            placeholder="选择类型"
             style="width: 100%"
           >
             <el-option label="动作" value="动作" />
@@ -302,7 +302,7 @@ const movieForm = ref({
   actors: '',
   description: '',
   release_year: new Date().getFullYear(),
-  categories: [],
+  genres: [],
   poster_image: '',
   banner_image: ''
 })
@@ -393,7 +393,7 @@ const handleEdit = (movie) => {
     actors: movie.actors || '',
     description: movie.description || '',
     release_year: movie.release_year || new Date().getFullYear(),
-    categories: movie.categories || [],
+    genres: movie.genres || [],
     poster_image: movie.poster_image || '',
     banner_image: movie.banner_image || ''
   }
@@ -539,7 +539,7 @@ const handleSubmit = async () => {
         actors: movieForm.value.actors,
         description: movieForm.value.description,
         release_year: movieForm.value.release_year,
-        categories: movieForm.value.categories
+        genres: movieForm.value.genres
       }
 
       const response = await adminApi.createMovie(data)
@@ -573,7 +573,7 @@ const handleDialogClose = () => {
     actors: '',
     description: '',
     release_year: new Date().getFullYear(),
-    categories: [],
+    genres: [],
     poster_image: '',
     banner_image: ''
   }

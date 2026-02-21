@@ -24,16 +24,16 @@
           <div class="rating-glow"></div>
         </div>
 
-        <!-- Category Tags -->
-        <div class="movie-tags" v-if="movie.categories && movie.categories.length > 0">
+        <!-- Genre Tags -->
+        <div class="movie-tags" v-if="movie.genres && movie.genres.length > 0">
           <el-tag
-            v-for="(category, index) in movie.categories.slice(0, 2)"
+            v-for="(genre, index) in movie.genres.slice(0, 2)"
             :key="index"
             class="category-tag"
             size="small"
             effect="dark"
           >
-            {{ category }}
+            {{ genre }}
           </el-tag>
         </div>
 
@@ -123,9 +123,6 @@ export default defineComponent({
     })
 
     const handleClick = () => {
-      if (userStore.loading === false) {
-        userStore.trackBehavior(props.movie.id, 'click')
-      }
       router.push(`/movies/${props.movie.id}`)
     }
 

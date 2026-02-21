@@ -1,7 +1,6 @@
 <template>
   <div class="movie-detail-view">
     <div class="container" v-if="movie">
-      <!-- Movie Info Section -->
       <div class="movie-header">
         <!-- 标题和年份 -->
         <div class="movie-title-section">
@@ -46,7 +45,7 @@
                 <span class="info-label">类型</span>
                 <div class="info-value tags-value">
                   <el-tag
-                    v-for="category in movie.categories"
+                    v-for="category in movie.genres"
                     :key="category"
                     type="success"
                     effect="plain"
@@ -55,7 +54,7 @@
                   >
                     {{ category }}
                   </el-tag>
-                  <span v-if="!movie.categories || movie.categories.length === 0">暂无信息</span>
+                  <span v-if="!movie.genres || movie.genres.length === 0">暂无信息</span>
                 </div>
               </div>
               <div class="info-item">
@@ -133,6 +132,27 @@
           >
             {{ isWatched ? '已看过' : '看过' }}
           </el-button>
+          <el-button
+            :type="isFavorited ? 'primary' : 'default'"
+            :icon="StarFilled"
+            @click="handleFavorite"
+            :plain="!isFavorited"
+            size="large"
+            class="action-btn"
+            :disabled="!authStore.isAuthenticated"
+          >
+            {{ isFavorited ? '已收藏' : '收藏' }}
+          </el-button>
+          <el-button
+            type="primary"
+            :icon="ChatDotRound"
+            @click="showCommentDialog = true"
+            size="large"
+            class="action-btn"
+            :disabled="!authStore.isAuthenticated"
+          >
+            我要写短评
+          </el-button>
           <div class="my-rating-inline">
             <span class="rating-label">评价：</span>
             <span class="rating-stars-inline">
@@ -153,6 +173,97 @@
         <p class="synopsis-text">{{ movie.description }}</p>
       </div>
 
+      <!-- 评论区 -->
+      <div class="section-card comments-section">
+        <h2 class="section-title">短评 ({{ comments.length }})</h2>
+        <!-- 评论列表 -->
+        <div class="comments-list" v-if="comments.length > 0">
+          <div class="comment-item" v-for="comment in comments" :key="comment.id">
+            <div class="comment-header">
+              <div class="user-info">
+                <div class="username">{{ comment.username || '匿名用户' }}</div>
+                <div class="comment-time">{{ formatCommentTime(comment.timestamp) }}</div>
+              </div>
+              <div class="comment-tags">
+                <el-tag v-if="comment.is_watched" type="success" size="small">看过</el-tag>
+                <el-tag v-if="comment.is_collected" type="warning" size="small">想看</el-tag>
+              </div>
+            </div>
+            <div class="comment-content">
+              <div class="rating-stars">
+                <span v-for="i in 5" :key="i" class="star">
+                  {{ i <= Math.round(comment.rating) ? '★' : '☆' }}
+                </span>
+                <span class="rating-score">{{ comment.rating }}分</span>
+              </div>
+              <p class="comment-text" v-if="comment.comment">{{ comment.comment }}</p>
+            </div>
+            <div class="comment-footer">
+              <el-button
+                link
+                size="small"
+                @click="handleLikeComment(comment.id)"
+                :icon="comment.liked ? StarFilled : Star"
+              >
+                {{ comment.like_count }}
+              </el-button>
+            </div>
+          </div>
+        </div>
+        <!-- 暂无评论 -->
+        <div class="no-comments" v-else>
+          <el-empty description="暂无评论，快来抢沙发吧！" />
+        </div>
+      </div>
+
+      <!-- 评论弹窗 -->
+      <el-dialog
+        v-model="showCommentDialog"
+        title="写短评"
+        width="600px"
+        @closed="resetCommentForm"
+      >
+        <el-form :model="commentForm" label-width="80px">
+          <!-- 看过/想看标签选择 -->
+          <el-form-item label="状态">
+            <el-radio-group v-model="commentForm.status">
+              <el-radio value="watched">看过</el-radio>
+              <el-radio value="collected">想看</el-radio>
+            </el-radio-group>
+          </el-form-item>
+
+          <!-- 评分 -->
+          <el-form-item label="评分">
+            <div class="rating-stars-input">
+              <span v-for="i in 5" :key="i" class="star-input"
+                    :class="{ active: i <= commentForm.rating }"
+                    @click="commentForm.rating = i">
+                {{ i <= commentForm.rating ? '★' : '☆' }}
+              </span>
+              <span class="rating-value-input">{{ commentForm.rating }}分</span>
+            </div>
+          </el-form-item>
+
+          <!-- 评论内容 -->
+          <el-form-item label="短评">
+            <el-input
+              v-model="commentForm.comment"
+              type="textarea"
+              :rows="4"
+              placeholder="分享你的想法..."
+              maxlength="500"
+              show-word-limit
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="showCommentDialog = false">取消</el-button>
+          <el-button type="primary" @click="handleSubmitComment" :loading="submittingComment">
+            发表
+          </el-button>
+        </template>
+      </el-dialog>
+
     </div>
 
     <el-skeleton v-else animated :rows="10" />
@@ -162,8 +273,8 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Picture, Star, VideoPlay } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { Picture, Star, StarFilled, VideoPlay, ChatDotRound } from '@element-plus/icons-vue'
+import { ElMessage, ElEmpty } from 'element-plus'
 import { useAuthStore } from '@/store/auth'
 import { useMoviesStore } from '@/store/movies'
 import { useUserStore } from '@/store/user'
@@ -182,6 +293,15 @@ const userRating = ref(0)
 const isRated = ref(false)
 const isCollected = ref(false)
 const isWatched = ref(false)
+const isFavorited = ref(false)
+const showCommentDialog = ref(false)
+const submittingComment = ref(false)
+const comments = ref([])
+const commentForm = ref({
+  status: 'watched',
+  rating: 0,
+  comment: ''
+})
 
 // 评分分布数据
 const ratingDistribution = ref({
@@ -227,17 +347,6 @@ const getRatingCount = (stars) => {
 const handleStarClick = async (stars) => {
   if (!movie.value) return
 
-  // 如果已经评分过，不允许修改
-  if (isRated.value && userRating.value === stars) {
-    ElMessage.info('您已经评分过了')
-    return
-  }
-
-  if (isRated.value) {
-    ElMessage.warning('评分后不能修改')
-    return
-  }
-
   try {
     await ratingsApi.createRating({
       movie_id: movie.value.id,
@@ -246,9 +355,123 @@ const handleStarClick = async (stars) => {
     })
     ElMessage.success('评分成功')
     userRating.value = stars
-    isRated.value = true
+    isRated.value = true // 保持isRated为true，以便在界面上显示评分状态
+    // 刷新评论列表，显示新的评分
+    await fetchComments(movie.value.id)
   } catch (error) {
     ElMessage.error('评分失败')
+  }
+}
+
+// 获取电影评论列表
+const fetchComments = async (movieId) => {
+  try {
+    const response = await ratingsApi.getMovieRatings(movieId, { page: 1, page_size: 50 })
+    if (response.data) {
+      comments.value = response.data.items || []
+    }
+  } catch (error) {
+    console.error('Failed to fetch comments:', error)
+  }
+}
+
+// 格式化评论时间
+const formatCommentTime = (timestamp) => {
+  if (!timestamp) return ''
+  const date = new Date(timestamp * 1000)
+  const now = new Date()
+  const diff = now - date
+
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+  const week = 7 * day
+  const month = 30 * day
+  const year = 365 * day
+
+  if (diff < minute) {
+    return '刚刚'
+  } else if (diff < hour) {
+    return `${Math.floor(diff / minute)}分钟前`
+  } else if (diff < day) {
+    return `${Math.floor(diff / hour)}小时前`
+  } else if (diff < week) {
+    return `${Math.floor(diff / day)}天前`
+  } else if (diff < month) {
+    return `${Math.floor(diff / week)}周前`
+  } else if (diff < year) {
+    return `${Math.floor(diff / month)}个月前`
+  } else {
+    return `${Math.floor(diff / year)}年前`
+  }
+}
+
+// 重置评论表单
+const resetCommentForm = () => {
+  commentForm.value = {
+    status: 'watched',
+    rating: 0,
+    comment: ''
+  }
+}
+
+// 提交评论
+const handleSubmitComment = async () => {
+  if (!movie.value) return
+  if (commentForm.value.rating === 0) {
+    ElMessage.warning('请先评分')
+    return
+  }
+
+  submittingComment.value = true
+  try {
+    await ratingsApi.createRating({
+      movie_id: movie.value.id,
+      rating: commentForm.value.rating,
+      comment: commentForm.value.comment
+    })
+    ElMessage.success('评论成功')
+    showCommentDialog.value = false
+
+    // 更新用户状态
+    if (commentForm.value.status === 'watched') {
+      isWatched.value = true
+    } else {
+      isCollected.value = true
+    }
+    userRating.value = commentForm.value.rating
+    isRated.value = true
+
+    // 刷新评论列表
+    await fetchComments(movie.value.id)
+  } catch (error) {
+    ElMessage.error('评论失败')
+    console.error('Failed to submit comment:', error)
+  } finally {
+    submittingComment.value = false
+  }
+}
+
+// 点赞评论
+const handleLikeComment = async (commentId) => {
+  if (!authStore.isAuthenticated) {
+    ElMessage.warning('请先登录后再使用该功能')
+    return
+  }
+
+  try {
+    const result = await userStore.toggleCommentLike(commentId)
+
+    // 更新评论列表中的点赞数和状态
+    const comment = comments.value.find(c => c.id === commentId)
+    if (comment) {
+      comment.like_count = result.like_count
+      comment.liked = result.liked
+    }
+
+    ElMessage.success(result.liked ? '点赞成功' : '取消点赞')
+  } catch (error) {
+    ElMessage.error('操作失败')
   }
 }
 
@@ -271,6 +494,9 @@ onMounted(async () => {
 
   // Fetch rating distribution
   await fetchRatingDistribution(movieId)
+
+  // Fetch comments
+  await fetchComments(movieId)
 })
 
 const fetchInteractionStatus = async (movieId) => {
@@ -279,6 +505,7 @@ const fetchInteractionStatus = async (movieId) => {
     if (response.data) {
       isCollected.value = response.data.is_collected
       isWatched.value = response.data.is_watched
+      isFavorited.value = response.data.is_favorited
     }
   } catch (error) {
     console.error('Failed to fetch interaction status:', error)
@@ -341,13 +568,35 @@ const handleWatch = async () => {
   }
 
   if (isWatched.value) {
-    ElMessage.info('您已标记看过该电影')
+    await userStore.cancelBehavior(movie.value.id, 'watch')
+    ElMessage.info('已取消标记看过')
+    isWatched.value = false
     return
   }
 
   await userStore.trackBehavior(movie.value.id, 'watch')
   ElMessage.success('已标记为看过')
   isWatched.value = true
+}
+
+const handleFavorite = async () => {
+  if (!movie.value) return
+
+  if (!authStore.isAuthenticated) {
+    ElMessage.warning('请先登录后再使用该功能')
+    return
+  }
+
+  if (isFavorited.value) {
+    await userStore.cancelBehavior(movie.value.id, 'favorite')
+    ElMessage.info('已取消收藏')
+    isFavorited.value = false
+    return
+  }
+
+  await userStore.trackBehavior(movie.value.id, 'favorite')
+  ElMessage.success('已添加到收藏')
+  isFavorited.value = true
 }
 
 </script>
@@ -653,6 +902,122 @@ const handleWatch = async () => {
   margin: 0 0 var(--space-lg) 0;
   padding-bottom: var(--space-md);
   border-bottom: 2px solid var(--gold-dark);
+}
+
+/* 评论区 */
+.comments-section {
+  margin-bottom: var(--space-2xl);
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.comment-item {
+  background: var(--cinema-charcoal);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(212, 175, 55, 0.1);
+  transition: border-color var(--transition-base);
+}
+
+.comment-item:hover {
+  border-color: var(--gold-dark);
+}
+
+.comment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.username {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.comment-time {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.comment-tags {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.comment-content {
+  margin-bottom: var(--space-md);
+}
+
+.comment-content .rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: var(--space-sm);
+  font-size: var(--text-lg);
+  color: var(--gold-primary);
+}
+
+.comment-content .rating-score {
+  margin-left: var(--space-sm);
+  font-size: var(--text-base);
+  color: var(--gold-primary);
+  font-weight: 600;
+}
+
+.comment-text {
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.comment-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.no-comments {
+  text-align: center;
+  padding: var(--space-2xl) 0;
+}
+
+/* 评论弹窗 */
+.rating-stars-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 24px;
+  color: var(--gold-primary);
+  cursor: pointer;
+}
+
+.rating-stars-input .star-input {
+  transition: color var(--transition-base);
+}
+
+.rating-stars-input .star-input:hover {
+  color: var(--gold-primary);
+}
+
+.rating-stars-input .star-input.active {
+  color: var(--gold-primary);
+}
+
+.rating-value-input {
+  margin-left: var(--space-sm);
+  font-size: var(--text-base);
+  color: var(--gold-primary);
+  font-weight: 600;
 }
 
 /* 剧情简介 */

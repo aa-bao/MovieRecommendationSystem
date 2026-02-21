@@ -65,7 +65,6 @@ const displayTitle = (movie) => {
 }
 
 const handleClick = (movie) => {
-  userStore.trackBehavior(movie.id, 'click')
   router.push(`/movies/${movie.id}`)
 }
 </script>

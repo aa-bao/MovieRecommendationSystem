@@ -93,6 +93,33 @@ async def get_rating_distribution(
     )
 
 
+@router.get("/movie/{movie_id}", response_model=dict)
+async def get_movie_ratings(
+    movie_id: int,
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页数量"),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    获取指定电影的评分列表（分页）。
+
+    不需要认证。如果用户已登录，返回用户对评论的点赞状态。
+
+    - **movie_id**: 电影 ID
+    - **page**: 页码（从1开始）
+    - **page_size**: 每页数量
+    """
+    current_user_id = current_user.id if current_user else None
+    return await rating_service.get_movie_ratings_paginated(
+        db,
+        movie_id=movie_id,
+        page=page,
+        page_size=page_size,
+        current_user_id=current_user_id
+    )
+
+
 @router.delete("/{rating_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_rating(
     rating_id: int,

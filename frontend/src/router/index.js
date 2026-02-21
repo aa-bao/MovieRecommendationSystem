@@ -66,7 +66,7 @@ const routes = [
         path: 'ratings',
         name: 'AdminRatings',
         component: () => import('@/views/admin/RatingsView.vue'),
-        meta: { title: '评分管理' }
+        meta: { title: '评分与评论管理' }
       },
     ]
   },

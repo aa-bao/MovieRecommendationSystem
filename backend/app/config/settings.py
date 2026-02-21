@@ -1,8 +1,3 @@
-"""
-应用程序配置管理。
-
-从环境变量加载配置，支持多环境配置。
-"""
 import os
 from functools import lru_cache
 from typing import Optional
@@ -11,7 +6,7 @@ from pydantic import Field, field_validator
 
 
 class BaseConfig(BaseSettings):
-    """基础配置类。"""
+    """基础配置类"""
 
     model_config = SettingsConfigDict(
         env_file=[".env.local", ".env"],
@@ -22,8 +17,11 @@ class BaseConfig(BaseSettings):
 
 
 class DatabaseConfig(BaseConfig):
-    """数据库配置。"""
-    database_url: str = Field(..., description="数据库连接 URL")
+    """数据库配置"""
+    database_url: str = Field(
+        default="mysql+aiomysql://root:123456@localhost:3306/movie_recommendation?charset=utf8mb4",
+        description="数据库连接 URL"
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -41,7 +39,7 @@ class DatabaseConfig(BaseConfig):
 
 
 class JWTConfig(BaseConfig):
-    """JWT 配置。"""
+    """JWT 配置"""
     jwt_secret_key: str = Field(..., min_length=32, description="JWT 密钥")
     jwt_algorithm: str = Field(default="HS256", description="JWT 算法")
     access_token_expire_minutes: int = Field(
@@ -52,7 +50,7 @@ class JWTConfig(BaseConfig):
 
 class ModelConfig(BaseConfig):
     """机器学习模型配置。"""
-    model_dir: str = Field(default="model", description="模型目录")
+    model_dir: str = Field(default="app/models/ml/torch", description="模型目录")
     svd_model_filename: str = Field(default="SVD_model_pytorch.pth", description="SVD 模型文件名")
     encoders_filename: str = Field(default="encoders.pkl", description="编码器文件名")
 
@@ -109,7 +107,16 @@ class Settings(BaseConfig):
     server: ServerConfig = Field(default_factory=ServerConfig)
     imports: ImportConfig = Field(default_factory=ImportConfig)
 
-    # 向后兼容的属性（保持旧代码能工作）
+    # 构造函数
+    def __init__(self, **data):
+        import os
+        database_url = os.getenv("DATABASE_URL")
+        if database_url and "database" not in data:
+            data["database"] = DatabaseConfig(database_url=database_url)
+
+        super().__init__(**data)
+
+    # 向后兼容
     @property
     def database_url(self) -> str:
         return self.database.database_url

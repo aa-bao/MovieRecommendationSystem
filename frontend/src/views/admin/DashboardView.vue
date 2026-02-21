@@ -115,23 +115,6 @@
       </el-col>
     </el-row>
 
-    <!-- 快捷操作 -->
-    <el-card class="quick-actions">
-      <template #header>
-        <h3>快捷操作</h3>
-      </template>
-      <div class="actions-grid">
-        <el-button type="primary" :icon="Plus" @click="$router.push('/admin/movies')">
-          添加电影
-        </el-button>
-        <el-button type="success" :icon="User" @click="$router.push('/admin/users')">
-          用户管理
-        </el-button>
-        <el-button type="warning" :icon="ChatDotSquare" @click="$router.push('/admin/ratings')">
-          评论审核
-        </el-button>
-      </div>
-    </el-card>
   </div>
 </template>
 
@@ -415,27 +398,6 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-/* ==================== 快捷操作 ==================== */
-.quick-actions {
-  background: var(--cinema-gray);
-  border: 1px solid var(--cinema-silver);
-}
-
-.quick-actions :deep(.el-card__header) {
-  border-bottom-color: var(--cinema-silver);
-}
-
-.actions-grid {
-  display: flex;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-
-.actions-grid .el-button {
-  padding: var(--space-md) var(--space-xl);
-  font-weight: 600;
 }
 
 /* ==================== 响应式 ==================== */

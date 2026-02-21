@@ -34,7 +34,7 @@
               </div>
               <div class="card-content">
                 <span class="card-label">更新时间</span>
-                <span class="card-value">{{ cacheStatus.latest_date }}</span>
+                <span class="card-value">{{ cacheStatus.cache_info.latest_date }}</span>
               </div>
             </div>
 
@@ -44,27 +44,12 @@
               </div>
               <div class="card-content">
                 <span class="card-label">AI 模型</span>
-                <span class="card-value">{{ cacheStatus.model_version }}</span>
+                <span class="card-value">{{ cacheStatus.cache_info.model_version }}</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="hero-actions">
-          <button
-            class="refresh-btn"
-            @click="refreshRecommendations"
-            :disabled="userStore.loading"
-          >
-            <span class="btn-content">
-              <el-icon class="btn-icon" :class="{ rotating: userStore.loading }">
-                <Refresh />
-              </el-icon>
-              <span class="btn-text">{{ userStore.loading ? '刷新中...' : '刷新推荐' }}</span>
-            </span>
-            <span class="btn-shine"></span>
-          </button>
-        </div>
 
         <div class="hero-decoration-bottom"></div>
       </header>
@@ -117,11 +102,10 @@
 <script setup>
 import { onMounted, computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Refresh, Clock, Operation, Star, VideoCamera, ArrowRight } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { Star, VideoCamera, ArrowRight, Clock, Operation } from '@element-plus/icons-vue'
 import { useUserStore } from '../store/user'
-import { recommendationsApi } from '../api/recommendations'
 import MovieGrid from '../components/MovieGrid.vue'
+import { recommendationsApi } from '../api/recommendations'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -139,6 +123,15 @@ const formattedRecommendations = computed(() => {
   }))
 })
 
+const fetchCacheStatus = async () => {
+  try {
+    const response = await recommendationsApi.getCacheStatus()
+    cacheStatus.value = response.data
+  } catch (error) {
+    console.warn('获取推荐状态失败:', error)
+  }
+}
+
 onMounted(async () => {
   if (userStore.recommendations.length === 0) {
     await userStore.fetchRecommendations()
@@ -146,22 +139,6 @@ onMounted(async () => {
   await fetchCacheStatus()
 })
 
-const refreshRecommendations = async () => {
-  await userStore.fetchRecommendations()
-  await fetchCacheStatus()
-  ElMessage.success('推荐列表已更新')
-}
-
-const fetchCacheStatus = async () => {
-  try {
-    const response = await recommendationsApi.getCacheStatus()
-    if (response.data.cache_info && response.data.cache_info.length > 0) {
-      cacheStatus.value = response.data.cache_info[0]
-    }
-  } catch (error) {
-    console.warn('无法获取缓存状态:', error)
-  }
-}
 </script>
 
 <style scoped>

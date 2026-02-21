@@ -31,7 +31,6 @@ async def lifespan(app: FastAPI):
 
     # 启动定时任务调度器
     try:
-        # 添加每日 00:00 执行模型训练的任务
         scheduler.add_job(train_model, CronTrigger(hour=0, minute=0), id="train_model_daily")
         scheduler.start()
         print("定时任务调度器已启动: 每日 00:00 自动训练模型")
@@ -50,7 +49,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="电影推荐 API",
     description="基于 SVD 协同过滤的个性化电影推荐系统",
-    version="2.0.0",  # 升级版本号
+    version="2.0.0", 
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc"
@@ -110,7 +109,8 @@ from app.api.v1 import (
     recommendations as v1_recommendations,
     users as v1_users,
     user_behavior as v1_user_behavior,
-    admin as v1_admin
+    admin as v1_admin,
+    comment_likes as v1_comment_likes
 )
 
 # API v1 路由（ 薄层 + 服务层 + CRUD 层）
@@ -121,8 +121,9 @@ app.include_router(v1_recommendations.router, prefix="/api/v1/recommendations", 
 app.include_router(v1_users.router, prefix="/api/v1/users", tags=["用户管理 v1"])
 app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["用户行为 v1"])
 app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
+app.include_router(v1_comment_likes.router, prefix="/api/v1/comment-likes", tags=["评论点赞 v1"])
 
-# 其他路由（uploads 保留原样 - 文件上传特殊处理）
+# 其他路由
 app.include_router(uploads.router, prefix="/api/uploads", tags=["文件上传"])
 
 # 静态文件服务

@@ -1,17 +1,17 @@
 <template>
   <div class="category-tags">
-    <h2 class="section-title">电影分类</h2>
+    <h2 class="section-title">电影类型</h2>
     <div class="tags-container">
       <el-tag
-        v-for="category in categories"
-        :key="category"
-        :type="selectedCategory === category ? 'primary' : 'info'"
-        :effect="selectedCategory === category ? 'dark' : 'plain'"
+        v-for="genre in genres"
+        :key="genre"
+        :type="selectedGenre === genre ? 'primary' : 'info'"
+        :effect="selectedGenre === genre ? 'dark' : 'plain'"
         size="large"
         class="category-tag"
-        @click="handleClick(category)"
+        @click="handleClick(genre)"
       >
-        {{ category }}
+        {{ genre }}
       </el-tag>
     </div>
   </div>
@@ -21,24 +21,24 @@
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
-  categories: {
+  genres: {
     type: Array,
     required: true
   },
-  selectedCategory: String
+  selectedGenre: String
 })
 
-console.log('Categories:', props.categories)
+console.log('Genres:', props.genres)
 
 const emit = defineEmits(['select'])
 
 const router = useRouter()
 
-const handleClick = (category) => {
-  emit('select', category)
+const handleClick = (genre) => {
+  emit('select', genre)
   router.push({
     path: '/movies',
-    query: { category }
+    query: { genre }
   })
 }
 </script>

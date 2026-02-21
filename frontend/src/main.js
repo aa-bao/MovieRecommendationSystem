@@ -28,4 +28,12 @@ app.use(ElementPlus, {
 // Apply dark theme to document
 document.documentElement.classList.add('dark')
 
+// 隐藏 Element Plus type.text 预弃用警告
+app.config.warnHandler = (msg, vm, trace) => {
+  if (msg.includes('type.text is about to be deprecated')) {
+    return
+  }
+  console.warn(msg, vm, trace)
+}
+
 app.mount('#app')

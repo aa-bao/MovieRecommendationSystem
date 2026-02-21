@@ -126,7 +126,7 @@ class RecommendationEngine:
                 poster_image=movie.poster_image,
                 banner_image=movie.banner_image,
                 predicted_score=None,
-                reason="基于全局评分的热门电影",
+                reason="热门推荐",
                 avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
                 description=movie.description,
                 release_year=movie.release_year,
@@ -141,80 +141,46 @@ class RecommendationEngine:
         n: int = 10,
     ) -> List[RecommendationResponse]:
         """为用户生成个性化推荐。"""
-        # 1. 如果模型未加载，回退到热门
-        if self.model is None or self.user_encoder is None:
-            return await self.get_popular_movies(session, n)
+        # 1. 首先尝试从数据库推荐表中读取预计算的推荐结果
+        from app.models.recommendation import Recommendation
+        from sqlalchemy import select
 
-        # 2. 检查用户是否在编码器中 (是否是老用户)
-        str_user_id = str(user_id)
-        
-        # 检查是否在 classes_ 中
-        # 注意: LabelEncoder 的 classes_ 包含所有已知标签
-        # 使用 transform 可能会抛出错误，所以先检查
-        if str_user_id not in self.user_encoder.classes_:
-            print(f"用户 {user_id} 未在训练集中，使用热门推荐")
-            return await self.get_popular_movies(session, n)
-            
-        try:
-            user_idx = self.user_encoder.transform([str_user_id])[0]
-        except ValueError:
-            # 双重保险
-            return await self.get_popular_movies(session, n)
+        stmt = select(Recommendation, Movie).join(
+            Movie, Recommendation.movie_id == Movie.id
+        ).where(Recommendation.user_id == user_id).order_by(Recommendation.predicted_score.desc()).limit(n)
 
-        # 3. 获取用户已看过的电影 (避免推荐已看)
-        stmt = select(Rating.movie_id).where(Rating.user_id == user_id)
         result = await session.execute(stmt)
-        watched_movie_ids = set(row[0] for row in result.all())
+        rows = result.all()
 
-        # 4. 获取所有电影候选集
-        stmt = select(Movie)
-        result = await session.execute(stmt)
-        all_movies = result.scalars().all()
-        
-        # 5. 准备预测数据
-        candidate_movies = []
-        candidate_movie_indices = []
-        
-        # 优化: 预先获取 movie classes set 以加速查找
-        known_movie_ids = set(self.movie_encoder.classes_)
-        
-        for movie in all_movies:
-            if movie.id in watched_movie_ids:
-                continue
-            
-            str_movie_id = str(movie.id)
-            if str_movie_id in known_movie_ids:
-                try:
-                    movie_idx = self.movie_encoder.transform([str_movie_id])[0]
-                    candidate_movies.append(movie)
-                    candidate_movie_indices.append(movie_idx)
-                except ValueError:
-                    continue
-        
-        if not candidate_movies:
-            return await self.get_popular_movies(session, n)
-            
-        # 6. 批量预测
-        # 将 user_idx 扩展到与 candidates 相同的长度
-        user_tensor = torch.tensor([user_idx] * len(candidate_movies), dtype=torch.long).to(self.device)
-        movie_tensor = torch.tensor(candidate_movie_indices, dtype=torch.long).to(self.device)
-        
-        with torch.no_grad():
-            predictions = self.model(user_tensor, movie_tensor)
-            
-        # 7. 排序并取 Top N
-        scored_candidates = []
-        for i, score in enumerate(predictions):
-            scored_candidates.append((score.item(), candidate_movies[i]))
-            
-        scored_candidates.sort(key=lambda x: x[0], reverse=True)
+        if rows:
+            print(f"从数据库读取到用户 {user_id} 的 {len(rows)} 条推荐结果")
+            recommendations = []
+            for rec, movie in rows:
+                recommendations.append(RecommendationResponse(
+                    movie_id=movie.id,
+                    title_cn=movie.title_cn,
+                    title_en=movie.title_en,
+                    poster_image=movie.poster_image,
+                    banner_image=movie.banner_image,
+                    predicted_score=rec.predicted_score,
+                    reason=rec.reason or "每日推荐",
+                    avg_rating=movie.rating['average_rating'] if movie.rating and 'average_rating' in movie.rating else None,
+                    description=movie.description,
+                    release_year=movie.release_year,
+                ))
+            return recommendations
+
+        print(f"数据库中未找到用户 {user_id} 的推荐结果，返回热门推荐")
+
+        # 直接返回热门推荐，不提供实时推荐
+        return await self.get_popular_movies(session, n)
         top_n = scored_candidates[:n]
-        
-        # 8. 构造响应
+
+        # 9. 构造响应
         recommendations = []
         for score, movie in top_n:
             final_score = max(1.0, min(5.0, score))
-            
+
             rec = RecommendationResponse(
                 movie_id=movie.id,
                 title_cn=movie.title_cn,
@@ -228,7 +194,7 @@ class RecommendationEngine:
                 release_year=movie.release_year,
             )
             recommendations.append(rec)
-            
+
         return recommendations
 
     async def get_recommendations_from_cache(

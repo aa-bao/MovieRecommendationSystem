@@ -11,6 +11,8 @@ from app.api.deps import get_db, get_current_user_optional
 from app.services.recommendation_service import recommendation_service
 from app.schemas.recommendation import RecommendationResponse
 from app.models.user import User
+from app.config import settings
+import os
 
 
 router = APIRouter()
@@ -18,19 +20,20 @@ router = APIRouter()
 
 @router.get("/", response_model=list[RecommendationResponse])
 async def get_recommendations(
-    n: int = Query(10, ge=1, le=50, description="推荐数量"),
     current_user: Optional[User] = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_db)
 ):
     """
     获取个性化推荐。
 
+    每个用户每天固定推荐10部电影，不允许重新推荐。
+
     优先级：
-    1. 已认证用户：实时预测
+    1. 已认证用户：从数据库读取预计算的推荐
     2. 未认证用户：返回热门电影
     """
     return await recommendation_service.get_recommendations(
-        db, user=current_user, n=n
+        db, user=current_user, n=10
     )
 
 
@@ -46,3 +49,55 @@ async def get_popular(
     - 基于全局评分的热门电影
     """
     return await recommendation_service.get_popular_movies(db, n=n)
+
+
+@router.get("/cache/status")
+async def get_cache_status(db: AsyncSession = Depends(get_db)):
+    """
+    获取推荐缓存状态。
+
+    返回推荐表中的数据统计信息。
+    """
+    from app.models.recommendation import Recommendation
+    from sqlalchemy import func, select
+    from datetime import datetime
+
+    # 查询推荐表统计信息
+    total_count = await db.execute(select(func.count(Recommendation.id)))
+    total_records = total_count.scalar()
+
+    # 查询今日推荐数量
+    today = datetime.now().date()
+    today_count = await db.execute(
+        select(func.count(Recommendation.id)).where(
+            func.date(Recommendation.update_time) == today
+        )
+    )
+    today_records = today_count.scalar()
+
+    # 查询用户数量
+    user_count = await db.execute(
+        select(func.count(func.distinct(Recommendation.user_id)))
+    )
+    distinct_users = user_count.scalar()
+
+    # 检查模型文件是否存在
+    model_exists = os.path.exists(settings.svd_model_path)
+    encoders_exists = os.path.exists(os.path.join(os.path.dirname(settings.svd_model_path), "encoders.pkl"))
+
+    return {
+        "cache_info": {
+            "total_records": total_records,
+            "today_records": today_records,
+            "distinct_users": distinct_users,
+            "latest_date": today.strftime("%Y-%m-%d"),
+            "model_version": "SVD_model_pytorch.pth"
+        },
+        "model_info": {
+            "model_loaded": os.path.exists(settings.svd_model_path),
+            "model_file_exists": model_exists,
+            "encoders_file_exists": encoders_exists,
+            "model_path": settings.svd_model_path
+        },
+        "status": "ready" if total_records > 0 and model_exists and encoders_exists else "not_ready"
+    }

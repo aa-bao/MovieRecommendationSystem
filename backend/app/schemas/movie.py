@@ -22,7 +22,22 @@ class MovieResponse(BaseModel):
     language: Optional[str] = Field(None, description="语言")
     duration: Optional[int] = Field(None, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
-    genres: Optional[str] = Field(None, description="电影类型（如：剧情/动画/奇幻）")
+    genres: Optional[List[str]] = Field(None, description="电影类型（如：['剧情', '动画', '奇幻']）")
+
+    @field_validator("genres", mode="before")
+    def parse_genres(cls, v):
+        if isinstance(v, str):
+            # 去除可能存在的空格并分割类型字符串（如 "动画 / 喜剧 / 冒险" 或 "动画/喜剧/冒险"）
+            return [genre.strip() for genre in v.split("/") if genre.strip()]
+        elif isinstance(v, list):
+            # 如果已经是列表类型，直接返回
+            return v
+        elif v is None:
+            # 如果是 None，返回 None
+            return None
+        else:
+            # 其他类型，抛出异常
+            raise ValueError("genres 字段必须是字符串或列表类型")
 
     class Config:
         from_attributes = True
@@ -57,7 +72,6 @@ class MovieCreate(BaseModel):
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
-    categories: Optional[List[str]] = Field(default_factory=list, description="电影分类列表")
 
 
 class MovieUpdate(BaseModel):
@@ -77,4 +91,3 @@ class MovieUpdate(BaseModel):
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
-    categories: Optional[List[str]] = Field(None, description="电影分类列表")

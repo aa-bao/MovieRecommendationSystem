@@ -19,5 +19,9 @@ export const ratingsApi = {
 
   // Get rating distribution for a movie
   getRatingDistribution: (movieId) =>
-    api.get(`/ratings/${movieId}/distribution`)
+    api.get(`/ratings/${movieId}/distribution`),
+
+  // Get movie ratings (comments)
+  getMovieRatings: (movieId, params = {}) =>
+    api.get(`/ratings/movie/${movieId}`, { params })
 }

@@ -2,8 +2,8 @@
   <div class="ratings-view">
     <div class="page-header">
       <div class="header-left">
-        <h1 class="page-title">评分管理</h1>
-        <p class="page-subtitle">管理和审核用户评分</p>
+        <h1 class="page-title">评分与评论管理</h1>
+        <p class="page-subtitle">管理和审核用户评分与评论</p>
       </div>
     </div>
 
@@ -69,6 +69,13 @@
               />
             </div>
             <div v-else class="text-muted">未评分</div>
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="comment" label="评论内容" min-width="300">
+          <template #default="{ row }">
+            <span v-if="row.comment" class="comment-cell">{{ row.comment }}</span>
+            <span v-else class="text-muted">无评论</span>
           </template>
         </el-table-column>
 

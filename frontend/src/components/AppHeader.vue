@@ -27,7 +27,7 @@
 
       <div class="user-actions">
         <el-button
-          type="text"
+          link
           class="action-btn"
           @click="handleSearch"
           title="搜索"
@@ -35,7 +35,7 @@
           <el-icon><Search /></el-icon>
         </el-button>
         <el-button
-          type="text"
+          link
           class="action-btn"
           @click="handleHistory"
           :disabled="!authStore.isAuthenticated"

@@ -22,7 +22,7 @@
                   <div class="movie-info">
                     <div class="movie-tag">
                       <span class="tag-line"></span>
-                      {{ movie.categories?.[0] || '剧情' }}
+                      {{ movie.genres?.[0] || '剧情' }}
                     </div>
                     <h2 class="movie-title">{{ movie.title_cn || movie.title_en }}</h2>
                     <p class="movie-description">{{ movie.description || '精彩剧情，值得一看' }}</p>
@@ -42,7 +42,7 @@
       <div class="hot-container">
         <div class="section-header">
           <h3 class="section-title">最新热播</h3>
-          <el-button type="text" @click="goToMovies" class="more-button">
+          <el-button link @click="goToMovies" class="more-button">
             查看全部 <el-icon><ArrowRight /></el-icon>
           </el-button>
         </div>

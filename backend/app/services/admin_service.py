@@ -319,6 +319,7 @@ class AdminService:
                 "movie_id": rating.movie_id,
                 "movie_title": movie.title_cn if movie else "未知电影",
                 "rating": rating.rating,
+                "comment": rating.comment,
                 "created_at": created_at
             })
 

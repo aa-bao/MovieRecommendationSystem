@@ -57,10 +57,10 @@
                 class="category-select"
               >
                 <el-option
-                  v-for="category in categories"
-                  :key="category"
-                  :label="category"
-                  :value="category"
+                  v-for="genre in genres"
+                  :key="genre"
+                  :label="genre"
+                  :value="genre"
                 />
               </el-select>
             </div>
@@ -103,20 +103,6 @@
         </el-row>
       </el-card>
 
-      <!-- Category Navigation -->
-      <div class="category-nav">
-        <el-tag
-          v-for="category in categories"
-          :key="category"
-          :type="selectedCategory === category ? 'primary' : 'info'"
-          effect="plain"
-          @click="selectCategory(category)"
-          class="category-tag"
-        >
-          {{ category }}
-        </el-tag>
-      </div>
-
       <!-- Movie Grid -->
       <MovieGrid
         :movies="moviesStore.movies"
@@ -152,7 +138,7 @@ const selectedCategory = ref('')
 const selectedYear = ref('')
 const minRating = ref(0)
 
-const categories = ref([
+const genres = ref([
   '动作', '喜剧', '剧情', '科幻', '恐怖', '爱情', '动画', '悬疑'
 ])
 
@@ -161,9 +147,9 @@ const years = ref([
 ])
 
 onMounted(() => {
-  // Check if category is in query params
-  if (route.query.category) {
-    selectedCategory.value = route.query.category
+  // Check if genre is in query params
+  if (route.query.genre) {
+    selectedCategory.value = route.query.genre
   }
 
   fetchMovies()
@@ -450,47 +436,6 @@ watch(() => route.query.category, (newCategory) => {
   box-shadow: var(--glow-gold) !important;
 }
 
-/* ==================== 分类导航 ==================== */
-.category-nav {
-  margin-bottom: var(--space-3xl);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-md);
-  justify-content: center;
-}
-
-.category-tag {
-  padding: var(--space-sm) var(--space-lg);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  border-radius: var(--radius-full);
-  transition: all var(--transition-base);
-  border: 1px solid transparent;
-}
-
-.category-tag:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--glow-gold);
-}
-
-:deep(.el-tag--primary) {
-  background: var(--gradient-gold) !important;
-  color: var(--cinema-black) !important;
-  border-color: var(--gold-primary) !important;
-  font-weight: 600;
-}
-
-:deep(.el-tag--info) {
-  background: var(--cinema-gray) !important;
-  color: var(--text-secondary) !important;
-  border-color: var(--cinema-silver) !important;
-}
-
-:deep(.el-tag--info:hover) {
-  background: var(--cinema-silver) !important;
-  color: var(--gold-primary) !important;
-  border-color: var(--gold-muted) !important;
-}
 
 /* ==================== 分页器 ==================== */
 .pagination {

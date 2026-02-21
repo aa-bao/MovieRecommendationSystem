@@ -2,7 +2,7 @@
 用户历史 ORM 模型。
 """
 from datetime import datetime
-from sqlalchemy import String, Integer, ForeignKey, DateTime, Enum as SQLEnum
+from sqlalchemy import String, Integer, ForeignKey, DateTime, Enum as SQLEnum, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 import enum
 
@@ -11,10 +11,10 @@ from app.db.base import Base
 
 class BehaviorType(str, enum.Enum):
     """用户行为类型。"""
-    CLICK = "click"       # 点击
     BROWSE = "browse"     # 浏览
     WATCH = "watch"       # 观看
-    COLLECT = "collect"   # 收藏
+    COLLECT = "collect"   # 想看
+    FAVORITE = "favorite" # 收藏
 
 
 class UserHistory(Base):
@@ -46,8 +46,15 @@ class UserHistory(Base):
     )
 
     # 关系
-    user: Mapped["User"] = relationship("User", backref="histories")
-    movie: Mapped["Movie"] = relationship("Movie", backref="histories")
+    user: Mapped["User"] = relationship("User", backref="behaviors")
+    movie: Mapped["Movie"] = relationship("Movie", backref="behaviors")
+
+    # 添加复合索引，优化查询性能
+    __table_args__ = (
+        Index("idx_user_behavior_type", "user_id", "behavior_type"),
+        Index("idx_user_movie_behavior", "user_id", "movie_id", "behavior_type", unique=True),
+        Index("idx_user_behavior_time", "user_id", "behavior_type", "create_time"),
+    )
 
     def __repr__(self) -> str:
-        return f"<UserHistory(id={self.id}, user_id={self.user_id}, behavior='{self.behavior_type.value}')>"
+        return f"<UserBehavior(id={self.id}, user_id={self.user_id}, behavior='{self.behavior_type.value}')>"

@@ -1,6 +1,10 @@
 import api from './index'
 
 export const behaviorApi = {
+  // 获取标签页数据（统一接口）
+  getBehaviorTabs: (page = 1, pageSize = 20) =>
+    api.get('/behavior/tabs', { params: { page, page_size: pageSize } }),
+
   // Create behavior
   createBehavior: (data) =>
     api.post('/behavior/', data),
@@ -12,7 +16,7 @@ export const behaviorApi = {
   // Get behavior stats
   getStats: () =>
     api.get('/behavior/stats'),
-    
+
   // Get interaction status for a movie
   getStatus: (movieId) =>
     api.get('/behavior/status', { params: { movie_id: movieId } }),

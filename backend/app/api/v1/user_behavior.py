@@ -1,5 +1,5 @@
 """
-用户行为 API 路由（薄层）。
+用户历史 API 路由（薄层）。
 
 仅处理 HTTP 请求/响应，业务逻辑在服务层。
 """
@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db, get_current_user
-from app.services.user_behavior_service import user_behavior_service
-from app.schemas.user_history import UserHistoryCreate, UserHistoryResponse, UserHistoryListResponse
+from app.services.user_history_service import user_history_service
+from app.schemas.user_behavior import UserHistoryCreate, UserHistoryResponse, UserHistoryListResponse
 from app.models.user import User
 
 
@@ -27,7 +27,7 @@ async def get_user_interaction_status(
 
     - **movie_id**: 电影 ID
     """
-    return await user_behavior_service.get_interaction_status(
+    return await user_history_service.get_interaction_status(
         db, user_id=current_user.id, movie_id=movie_id
     )
 
@@ -42,16 +42,16 @@ async def record_behavior(
     记录用户行为。
 
     支持的行为类型：
-    - **click**: 点击
     - **browse**: 浏览
     - **watch**: 观看
-    - **collect**: 收藏
+    - **collect**: 想看
+    - **favorite**: 收藏
 
     - **movie_id**: 电影 ID
     - **behavior_type**: 行为类型
     """
     try:
-        behavior = await user_behavior_service.record_behavior(
+        behavior = await user_history_service.record_behavior(
             db, user_id=current_user.id, obj_in=behavior_data
         )
         return UserHistoryResponse.model_validate(behavior)
@@ -76,7 +76,7 @@ async def delete_behavior(
     - **behavior_type**: 行为类型
     """
     try:
-        await user_behavior_service.delete_behavior(
+        await user_history_service.delete_behavior(
             db, user_id=current_user.id, movie_id=movie_id, behavior_type=behavior_type
         )
     except ValueError as e:
@@ -101,7 +101,7 @@ async def get_user_behaviors(
     - **page**: 页码
     - **page_size**: 每页数量
     """
-    return await user_behavior_service.get_behaviors_paginated(
+    return await user_history_service.get_behaviors_paginated(
         db, user_id=current_user.id, behavior_type=behavior_type, page=page, page_size=page_size
     )
 
@@ -116,6 +116,33 @@ async def get_behavior_stats(
 
     返回各类行为的数量统计。
     """
-    return await user_behavior_service.get_behavior_stats(
+    return await user_history_service.get_behavior_stats(
         db, user_id=current_user.id
     )
+
+
+@router.get("/tabs")
+async def get_behavior_tabs(
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页数量"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    获取用户行为标签页数据（统一接口）。
+
+    同时返回四个 tab 的数据：
+    - collects: 待看片单（collect 行为）
+    - favorites: 我的收藏（favorite 行为）
+    - watches: 已看过（watch 行为）
+    - histories: 历史记录（browse 行为）
+
+    - **page**: 页码
+    - **page_size**: 每页数量
+    """
+    try:
+        return await user_history_service.get_behavior_tabs(
+            db, user_id=current_user.id, page=page, page_size=page_size
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取标签页数据失败: {str(e)}")

@@ -4,6 +4,7 @@ import { ratingsApi } from '@/api/ratings'
 import { behaviorApi } from '@/api/behavior'
 import { recommendationsApi } from '@/api/recommendations'
 import { userApi } from '@/api/user'
+import { commentLikesApi } from '@/api/commentLikes'
 
 export const useUserStore = defineStore('user', () => {
   const myRatings = ref([])
@@ -11,6 +12,14 @@ export const useUserStore = defineStore('user', () => {
   const stats = ref(null)
   const recommendations = ref([])
   const loading = ref(false)
+  const likedComments = ref(new Set())
+  // 标签页数据（统一存储）
+  const tabsData = ref({
+    collects: [],
+    favorites: [],
+    watches: [],
+    histories: []
+  })
 
   // Fetch my ratings
   const fetchMyRatings = async () => {
@@ -153,12 +162,99 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  // 获取标签页数据
+  const fetchTabsData = async (page = 1, pageSize = 20) => {
+    loading.value = true
+    try {
+      const response = await behaviorApi.getBehaviorTabs(page, pageSize)
+      tabsData.value = response.data
+    } catch (error) {
+      console.error('Failed to fetch tabs data:', error)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 更新标签页数据（通用方法）
+  const updateTabData = (tabKey, movieData) => {
+    // 检查是否已存在
+    const existingIndex = tabsData.value[tabKey].findIndex(
+      item => item.movie_id === movieData.movie_id
+    )
+
+    if (existingIndex > -1) {
+      // 更新现有记录
+      tabsData.value[tabKey][existingIndex] = movieData
+    } else {
+      // 添加新记录到顶部
+      tabsData.value[tabKey].unshift(movieData)
+    }
+  }
+
+  // 删除标签页数据
+  const removeFromTab = (tabKey, movieId) => {
+    tabsData.value[tabKey] = tabsData.value[tabKey].filter(
+      item => item.movie_id !== movieId
+    )
+  }
+
+  // Toggle comment like
+  const toggleCommentLike = async (ratingId) => {
+    try {
+      const response = await commentLikesApi.toggleCommentLike(ratingId)
+      if (response.data && response.data.data) {
+        const { liked, like_count } = response.data.data
+
+        // 更新点赞状态
+        if (liked) {
+          likedComments.value.add(ratingId)
+        } else {
+          likedComments.value.delete(ratingId)
+        }
+
+        return { liked, like_count }
+      }
+    } catch (error) {
+      console.error('Failed to toggle comment like:', error)
+      throw error
+    }
+  }
+
+  // Get comment like status
+  const getCommentLikeStatus = async (ratingId) => {
+    try {
+      const response = await commentLikesApi.getCommentLikeStatus(ratingId)
+      if (response.data && response.data.data) {
+        const { liked, like_count } = response.data.data
+
+        // 更新点赞状态
+        if (liked) {
+          likedComments.value.add(ratingId)
+        } else {
+          likedComments.value.delete(ratingId)
+        }
+
+        return { liked, like_count }
+      }
+    } catch (error) {
+      console.error('Failed to get comment like status:', error)
+      throw error
+    }
+  }
+
   // Reset state
   const reset = () => {
     myRatings.value = []
     behaviors.value = []
     stats.value = null
     recommendations.value = []
+    likedComments.value.clear()
+    tabsData.value = {
+      collects: [],
+      favorites: [],
+      watches: [],
+      histories: []
+    }
   }
 
   return {
@@ -167,15 +263,22 @@ export const useUserStore = defineStore('user', () => {
     stats,
     recommendations,
     loading,
+    likedComments,
+    tabsData,
     fetchMyRatings,
     fetchBehaviors,
     fetchStats,
     fetchRecommendations,
+    fetchTabsData,
+    updateTabData,
+    removeFromTab,
     trackBehavior,
     cancelBehavior,
     updateProfile,
     updatePassword,
     uploadAvatar,
+    toggleCommentLike,
+    getCommentLikeStatus,
     reset
   }
 })

@@ -22,11 +22,11 @@ class RatingService:
         rating_data: RatingCreate
     ) -> Rating:
         """
-        创建或更新评分，并刷新电影平均评分。
+        创建新评分，并刷新电影平均评分。
 
         业务规则：
         1. 验证电影存在
-        2. 如果用户已评分则更新，否则创建新评分
+        2. 每次都创建新评分，允许用户多次评分
         3. 自动更新电影的平均评分
 
         Args:
@@ -35,7 +35,7 @@ class RatingService:
             rating_data: 评分数据
 
         Returns:
-            创建或更新后的评分对象
+            创建后的评分对象
 
         Raises:
             ValueError: 电影不存在时
@@ -156,7 +156,8 @@ class RatingService:
         *,
         movie_id: int,
         page: int = 1,
-        page_size: int = 20
+        page_size: int = 20,
+        current_user_id: int = None
     ) -> Dict[str, Any]:
         """
         获取电影的评分列表（分页）。
@@ -166,19 +167,74 @@ class RatingService:
             movie_id: 电影 ID
             page: 页码（从1开始）
             page_size: 每页数量
+            current_user_id: 当前用户 ID（用于获取点赞状态）
 
         Returns:
             包含评分列表和分页信息的字典
         """
+        from app.models.user_history import UserHistory, BehaviorType
+        from sqlalchemy import select, and_
+        from app.services.comment_like_service import comment_like_service
+
         skip = (page - 1) * page_size
         ratings = await rating_crud.get_movie_ratings(
             db, movie_id=movie_id, skip=skip, limit=page_size, with_user=True
         )
 
-        # 简化处理，实际应用中应该计算总数
-        total = len(ratings)
+        # 计算总数
+        total = await rating_crud.count_movie_ratings(db, movie_id=movie_id)
 
-        items = [r.__dict__ for r in ratings]
+        # 手动映射响应，包含用户行为状态
+        items = []
+        for r in ratings:
+            # 获取用户对该电影的行为状态
+            is_watched = False
+            is_collected = False
+            liked = False
+            try:
+                # 检查是否已看
+                watch_stmt = select(UserHistory).where(
+                    and_(
+                        UserHistory.user_id == r.user_id,
+                        UserHistory.movie_id == movie_id,
+                        UserHistory.behavior_type == BehaviorType.WATCH
+                    )
+                )
+                watch_result = await db.execute(watch_stmt)
+                is_watched = watch_result.scalar_one_or_none() is not None
+
+                # 检查是否收藏
+                collect_stmt = select(UserHistory).where(
+                    and_(
+                        UserHistory.user_id == r.user_id,
+                        UserHistory.movie_id == movie_id,
+                        UserHistory.behavior_type == BehaviorType.COLLECT
+                    )
+                )
+                collect_result = await db.execute(collect_stmt)
+                is_collected = collect_result.scalar_one_or_none() is not None
+
+                # 检查是否已点赞（仅当提供了当前用户ID时）
+                if current_user_id:
+                    liked = await comment_like_service.get_comment_like_status(
+                        db, user_id=current_user_id, rating_id=r.id
+                    )
+            except Exception as e:
+                print(f"Error getting user behavior: {e}")
+
+            items.append({
+                "id": r.id,
+                "user_id": r.user_id,
+                "username": f"用户{r.user_id}",  # 简化处理，实际应该从用户表获取
+                "movie_id": r.movie_id,
+                "rating": r.rating,
+                "comment": r.comment,
+                "like_count": r.like_count,
+                "timestamp": r.timestamp,
+                "is_watched": is_watched,
+                "is_collected": is_collected,
+                "liked": liked
+            })
 
         return {
             "items": items,

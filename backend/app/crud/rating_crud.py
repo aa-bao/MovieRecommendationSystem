@@ -30,14 +30,14 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
             movie_id: 电影 ID
 
         Returns:
-            评分对象或 None
+            评分对象或 None（如果找到多条记录，返回最新的）
         """
         stmt = select(Rating).where(
             and_(
                 Rating.user_id == user_id,
                 Rating.movie_id == movie_id
             )
-        )
+        ).order_by(desc(Rating.timestamp)).limit(1)
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -225,30 +225,17 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
         obj_in: RatingCreate
     ) -> Rating:
         """
-        创建新评分或更新已有评分。
+        创建新评分（每次都创建新的评分记录）。
 
         Args:
             db: 数据库会话
             user_id: 用户 ID
-            obj_in: 创建/更新数据
+            obj_in: 创建数据
 
         Returns:
-            创建或更新后的评分对象
+            创建后的评分对象
         """
-        existing = await self.get_user_rating_for_movie(
-            db, user_id=user_id, movie_id=obj_in.movie_id
-        )
-
-        if existing:
-            # 更新已有评分
-            existing.rating = obj_in.rating
-            if obj_in.comment is not None:
-                existing.comment = obj_in.comment
-            await db.commit()
-            await db.refresh(existing)
-            return existing
-
-        # 创建新评分
+        # 每次都创建新评分，允许用户多次评分
         import time
         db_obj = Rating(
             user_id=user_id,
