@@ -126,7 +126,6 @@ class StackingEnsemble:
             self.model = joblib.load(model_path)
             self.feature_cols = self.model['feature_cols']
             self._loaded = True
-            print("Stacking集成模型加载成功")
         except Exception as e:
             print(f"Stacking集成模型加载失败: {e}")
             raise
@@ -208,7 +207,6 @@ class RecommendationEngine:
         if not os.path.exists(self.model_path) or not os.path.exists(self.encoders_path):
             raise FileNotFoundError(f"模型文件未找到: {self.model_path} 或 {self.encoders_path}")
 
-        print(f"正在加载推荐模型 from {self.model_path} (类型: {self.model_type})...")
         try:
             # 1. 加载编码器
             with open(self.encoders_path, 'rb') as f:
@@ -238,20 +236,16 @@ class RecommendationEngine:
             self.model.eval() # 设置为评估模式
 
             self._loaded = True
-            print("推荐模型加载成功")
         except Exception as e:
-            print(f"模型加载失败: {e}")
             import traceback
             traceback.print_exc()
             self._loaded = True
 
     async def reload_stacking_model(self) -> None:
         """重新加载Stacking集成模型。"""
-        print(f"正在加载Stacking集成模型 from {self.model_path}...")
         try:
             await self.stacking_model.load_model()
             self._loaded = True
-            print("Stacking集成模型加载成功")
         except Exception as e:
             print(f"Stacking集成模型加载失败: {e}")
             import traceback

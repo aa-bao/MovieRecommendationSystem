@@ -37,9 +37,8 @@ class TrainingService:
         try:
             # 导入训练逻辑（应该在 scripts/ 或 ml/ 中）
             # 这是一个占位符 - 实际实现取决于你的训练代码
-            from scripts.train_cf_model import main as train_main
-
-            result = await train_main()
+            logger.warning("训练功能尚未实现")
+            return {"status": "pending", "reason": "training_not_implemented"}
 
             logger.info(f"模型训练完成: {result}")
             return {
@@ -74,9 +73,8 @@ class TrainingService:
 
         try:
             # 导入离线推荐任务
-            from scripts.offline_recommendation_job import generate_daily_recommendations
-
-            result = await generate_daily_recommendations()
+            logger.warning("离线推荐功能尚未实现")
+            return {"status": "pending", "reason": "offline_recommendation_not_implemented"}
 
             logger.info(f"缓存刷新完成: {result}")
             return {

@@ -16,10 +16,6 @@ scheduler = AsyncIOScheduler()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用程序生命周期管理器。"""
-    # 启动
-    print("正在启动电影推荐 API...")
-    print(f"模型路径: {settings.svd_model_path}")
-
     # 启动时预加载推荐模型
     try:
         from app.core.recommendation import recommendation_engine
@@ -30,11 +26,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"警告: SVD 模型加载失败: {e}")
 
-    # 预加载效果最好的Stacking集成模型
+    # 预加载Stacking集成模型
     try:
         from app.core.recommendation import stacking_recommendation_engine
         await stacking_recommendation_engine.initialize()
-        print("Stacking集成模型 (stacking_ensemble_pre.pkl) 加载成功")
+        print("Stacking集成模型加载成功")
     except FileNotFoundError as e:
         print(f"警告: Stacking模型文件未找到: {e}")
     except Exception as e:
@@ -59,7 +55,7 @@ async def lifespan(app: FastAPI):
 # 创建 FastAPI 应用
 app = FastAPI(
     title="电影推荐 API",
-    description="基于 SVD 协同过滤的个性化电影推荐系统",
+    description="基于协同过滤算法的电影推荐系统",
     version="2.0.0", 
     lifespan=lifespan,
     docs_url="/docs",
@@ -67,11 +63,10 @@ app = FastAPI(
 )
 
 # 全局异常处理
-from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
 
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
+async def global_exception_handler(exc: Exception):
     """全局异常处理"""
     import traceback
     error_stack = traceback.format_exc()
@@ -147,7 +142,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 uploads_dir = os.path.join(BASE_DIR, "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
-print(f"静态文件服务已启用: {uploads_dir}")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@
 定义模型文件路径和参数
 """
 from pathlib import Path
-from app.config import settings
 
 # 获取 app 目录
 APP_DIR = Path(__file__).parent.parent
