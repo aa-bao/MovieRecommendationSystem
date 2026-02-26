@@ -68,20 +68,52 @@
             </div>
           </template>
           <div class="chart-container">
-            <div class="bar-chart">
-              <div
-                v-for="day in stats.daily_new_users_7d"
-                :key="day.date"
-                class="bar-item"
-              >
-                <div
-                  class="bar"
-                  :style="{ height: `${getBarHeight(day.count)}%` }"
-                >
-                  <span class="bar-value">{{ day.count }}</span>
-                </div>
-                <span class="bar-label">{{ formatDate(day.date) }}</span>
-              </div>
+            <div class="line-chart">
+              <svg viewBox="0 0 600 240" class="line-svg">
+                <defs>
+                  <linearGradient id="lineGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" style="stop-color:#d4af37;stop-opacity:0.3" />
+                    <stop offset="100%" style="stop-color:#d4af37;stop-opacity:0" />
+                  </linearGradient>
+                </defs>
+                <path
+                  :d="getAreaPath()"
+                  fill="url(#lineGradient)"
+                  class="line-area"
+                />
+                <path
+                  :d="getLinePath()"
+                  fill="none"
+                  stroke="#d4af37"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="line-path"
+                />
+                <g v-for="(day, index) in stats.daily_new_users_7d" :key="day.date">
+                  <circle
+                    :cx="getPointX(index)"
+                    :cy="getPointY(day.count)"
+                    r="5"
+                    fill="#d4af37"
+                    class="data-point"
+                  />
+                  <text
+                    :x="getPointX(index)"
+                    :y="getPointY(day.count) - 10"
+                    text-anchor="middle"
+                    class="data-label"
+                    fill="#d4af37"
+                  >{{ day.count }}</text>
+                  <text
+                    :x="getPointX(index)"
+                    y="260"
+                    text-anchor="middle"
+                    class="axis-label"
+                    fill="#a0a0a0"
+                  >{{ formatDate(day.date) }}</text>
+                </g>
+              </svg>
             </div>
           </div>
         </el-card>
@@ -154,6 +186,52 @@ const fetchStats = async () => {
 const getBarHeight = (count) => {
   const maxCount = Math.max(...stats.value.daily_new_users_7d.map(d => d.count), 1)
   return (count / maxCount) * 100
+}
+
+// 获取X坐标
+const getPointX = (index) => {
+  const width = 600
+  const padding = 40
+  const dataLength = stats.value.daily_new_users_7d.length
+  const step = (width - padding * 2) / (dataLength - 1)
+  return padding + step * index
+}
+
+// 获取Y坐标
+const getPointY = (count) => {
+  const height = 240
+  const padding = 30
+  const maxCount = Math.max(...stats.value.daily_new_users_7d.map(d => d.count), 1)
+  const value = (count / maxCount) * (height - padding * 2)
+  return height - padding - value
+}
+
+// 生成折线路径
+const getLinePath = () => {
+  const data = stats.value.daily_new_users_7d
+  if (data.length === 0) return ''
+  
+  const points = data.map((day, index) => {
+    return `${getPointX(index)},${getPointY(day.count)}`
+  })
+  
+  return `M ${points.join(' L ')}`
+}
+
+// 生成区域路径
+const getAreaPath = () => {
+  const data = stats.value.daily_new_users_7d
+  if (data.length === 0) return ''
+  
+  const points = data.map((day, index) => {
+    return `${getPointX(index)},${getPointY(day.count)}`
+  })
+  
+  const startX = getPointX(0)
+  const endX = getPointX(data.length - 1)
+  const bottomY = 240 - 30
+  
+  return `M ${startX},${bottomY} L ${points.join(' L ')} L ${endX},${bottomY} Z`
 }
 
 // 格式化日期
@@ -285,55 +363,58 @@ onMounted(() => {
   font-size: var(--text-lg);
 }
 
-/* ==================== 柱状图 ==================== */
+/* ==================== 折线图 ==================== */
 .chart-container {
   padding: var(--space-lg) 0;
 }
 
-.bar-chart {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  height: 240px;
-  gap: var(--space-md);
-}
-
-.bar-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.bar {
+.line-chart {
   width: 100%;
-  max-width: 50px;
-  background: linear-gradient(180deg, var(--gold-primary) 0%, var(--gold-muted) 100%);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  position: relative;
-  transition: all var(--transition-base);
-  min-height: 4px;
+  height: 240px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.bar:hover {
-  filter: brightness(1.2);
-  transform: scaleY(1.05);
+.line-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 600px;
 }
 
-.bar-value {
-  position: absolute;
-  top: -24px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: var(--text-sm);
+.line-path {
+  filter: drop-shadow(0 0 4px rgba(212, 175, 55, 0.5));
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.line-area {
+  transition: opacity 0.3s ease;
+}
+
+.data-point {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.data-point:hover {
+  r: 8;
+  filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.8));
+}
+
+.data-label {
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-gold);
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-.bar-label {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+.line-chart:hover .data-label {
+  opacity: 1;
+}
+
+.axis-label {
+  font-size: 11px;
+  fill: #a0a0a0;
 }
 
 /* ==================== 热门电影 ==================== */
@@ -406,8 +487,20 @@ onMounted(() => {
     margin-bottom: var(--space-sm);
   }
 
-  .bar-chart {
+  .line-chart {
     height: 180px;
+  }
+
+  .line-svg {
+    font-size: 10px;
+  }
+
+  .data-label {
+    font-size: 10px;
+  }
+
+  .axis-label {
+    font-size: 9px;
   }
 
   .actions-grid {

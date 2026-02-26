@@ -22,6 +22,8 @@ async def get_movies(
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     search: Optional[str] = Query(None, description="搜索关键词（标题/导演/演员）"),
     min_rating: Optional[float] = Query(None, ge=0, le=5, description="最低评分"),
+    category: Optional[str] = Query(None, description="分类筛选（如：动作、喜剧）"),
+    year: Optional[str] = Query(None, description="年代筛选（如：2020年代、2010年代）"),
     db: AsyncSession = Depends(get_db)
 ):
     """
@@ -31,9 +33,12 @@ async def get_movies(
     - **page_size**: 每页数量（1-100）
     - **search**: 搜索关键词
     - **min_rating**: 最低评分筛选
+    - **category**: 分类筛选
+    - **year**: 年代筛选
     """
     return await movie_service.get_movies_paginated(
-        db, page=page, page_size=page_size, search=search, min_rating=min_rating
+        db, page=page, page_size=page_size, search=search, min_rating=min_rating,
+        category=category, year=year
     )
 
 

@@ -60,7 +60,7 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Expand, Fold,
-  DataAnalysis, User, Film, Star,
+  DataAnalysis, User, Film, Star, Picture,
   HomeFilled
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/store/auth'
@@ -77,7 +77,8 @@ const menuItems = [
   { path: '/admin', label: '数据概览', icon: DataAnalysis },
   { path: '/admin/users', label: '用户管理', icon: User },
   { path: '/admin/movies', label: '电影管理', icon: Film },
-  { path: '/admin/ratings', label: '评分与评论管理', icon: Star }
+  { path: '/admin/ratings', label: '评分与评论管理', icon: Star },
+  { path: '/admin/banners', label: '轮播图管理', icon: Picture }
 ]
 
 // 当前面包屑

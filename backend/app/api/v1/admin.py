@@ -3,7 +3,7 @@
 
 仅处理 HTTP 请求/响应，业务逻辑在服务层。
 """
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -280,5 +280,6 @@ async def delete_movie_admin(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"删除电影失败: {str(e)}"
         )
+
 
 

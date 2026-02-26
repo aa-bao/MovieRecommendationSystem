@@ -2,26 +2,28 @@
   <div id="app" class="app-container">
     <AppHeader />
     <main class="main-content">
-      <router-view v-slot="{ Component }">
-        <transition name="fade" mode="out-in">
-          <component :is="Component" />
-        </transition>
-      </router-view>
+      <router-view />
     </main>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import AppHeader from '@/components/AppHeader.vue'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
+const componentKey = ref(0)
 
 onMounted(async () => {
   // Initialize auth from localStorage and verify token
   await authStore.initAuth()
 })
+
+// 强制重新渲染组件
+const forceRerender = () => {
+  componentKey.value += 1
+}
 </script>
 
 <style>

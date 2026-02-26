@@ -1,14 +1,7 @@
 <template>
   <div class="movie-grid-wrapper">
     <!-- Grid Header -->
-    <div class="grid-header" v-if="movies.length > 0">
-      <h3 class="grid-title">
-        <el-icon class="title-icon"><Film /></el-icon>
-        电影列表
-      </h3>
-      <p class="grid-subtitle">找到 {{ movies.length }} 部电影</p>
-      <div class="header-decoration"></div>
-    </div>
+    
 
     <div class="movie-grid">
       <el-row :gutter="24" justify="center">

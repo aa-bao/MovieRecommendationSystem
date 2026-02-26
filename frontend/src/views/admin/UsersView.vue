@@ -21,14 +21,26 @@
         </el-form-item>
 
         <el-form-item label="用户类型">
-          <el-select v-model="filters.is_admin" placeholder="全部" clearable @change="fetchUsers">
+          <el-select
+            v-model="filters.is_admin"
+            placeholder="全部"
+            clearable
+            @change="fetchUsers"
+            style="width: 120px"
+          >
             <el-option label="管理员" :value="true" />
             <el-option label="普通用户" :value="false" />
           </el-select>
         </el-form-item>
 
         <el-form-item label="状态">
-          <el-select v-model="filters.is_active" placeholder="全部" clearable @change="fetchUsers">
+          <el-select
+            v-model="filters.is_active"
+            placeholder="全部"
+            clearable
+            @change="fetchUsers"
+            style="width: 120px"
+          >
             <el-option label="激活" :value="true" />
             <el-option label="禁用" :value="false" />
           </el-select>
@@ -38,49 +50,64 @@
 
     <!-- 用户列表 -->
     <el-card class="table-card">
-      <el-table :data="users" v-loading="loading" stripe style="width: 100%">
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="username" label="用户名" min-width="150" />
+      <el-table :data="users" v-loading="loading" stripe style="width: 100%" size="small">
+        <el-table-column prop="id" label="ID" width="60" sortable />
 
-        <el-table-column label="角色" width="120">
+        <el-table-column label="头像" width="70" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.is_admin" type="warning" effect="dark">
-              管理员
-            </el-tag>
-            <el-tag v-else type="info">普通用户</el-tag>
+            <el-avatar :size="36" :src="getImageUrl(row.avatar)">
+              {{ row.username?.charAt(0).toUpperCase() }}
+            </el-avatar>
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="username" label="用户名" min-width="100" show-overflow-tooltip />
+
+        <el-table-column label="角色" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.is_active ? 'success' : 'danger'">
+            <el-tag v-if="row.is_admin" type="warning" effect="dark" size="small">
+              管理员
+            </el-tag>
+            <el-tag v-else type="info" size="small">普通用户</el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="状态" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.is_active ? 'success' : 'danger'" size="small">
               {{ row.is_active ? '激活' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="ratings_count" label="评论数" width="100" align="center" />
-        <el-table-column prop="behaviors_count" label="行为数" width="100" align="center" />
+        <el-table-column prop="ratings_count" label="评论数" width="80" align="center" sortable />
+        <el-table-column prop="watch_count" label="观看数" width="80" align="center" sortable />
+        <el-table-column prop="favorite_count" label="收藏数" width="80" align="center" sortable />
+        <el-table-column prop="browse_count" label="浏览数" width="80" align="center" sortable />
 
-        <el-table-column prop="register_time" label="注册时间" width="180">
+        <el-table-column prop="create_time" label="注册时间" width="150" sortable>
           <template #default="{ row }">
-            {{ formatDate(row.register_time) }}
+            {{ formatDate(row.create_time) }}
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <div class="action-buttons">
-              <el-button v-if="!row.is_admin" type="primary" size="small" @click="handleSetAdmin(row)"
-                :disabled="row.id === currentUserId">
-                设为管理员
+              <el-button type="primary" size="small" @click="handleEdit(row)">
+                编辑
               </el-button>
-              <el-button v-if="row.is_active" type="warning" size="small" @click="handleToggleStatus(row)"
+              <el-button v-if="!row.is_admin" type="warning" size="small" @click="handleSetAdmin(row)"
                 :disabled="row.id === currentUserId">
-                禁用
+                设管理员
               </el-button>
-              <el-button v-else type="success" size="small" @click="handleToggleStatus(row)">
-                激活
+              <el-button
+                :type="row.is_active ? 'danger' : 'success'"
+                size="small"
+                @click="handleToggleStatus(row)"
+                :disabled="row.id === currentUserId"
+              >
+                {{ row.is_active ? '禁用' : '激活' }}
               </el-button>
               <el-button type="danger" size="small" @click="handleDelete(row)" :disabled="row.id === currentUserId">
                 删除
@@ -97,12 +124,45 @@
           :total="pagination.total" layout="total, sizes, prev, pager, next, jumper" />
       </div>
     </el-card>
+
+    <!-- 编辑用户对话框 -->
+    <el-dialog
+      v-model="editDialogVisible"
+      title="编辑用户信息"
+      width="500px"
+      @close="handleEditDialogClose"
+    >
+      <el-form :model="editForm" :rules="editFormRules" ref="editFormRef" label-width="80px">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="editForm.username" placeholder="请输入用户名" />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="editForm.email" placeholder="请输入邮箱" />
+        </el-form-item>
+        <el-form-item label="角色" prop="is_admin">
+          <el-select v-model="editForm.is_admin" placeholder="请选择角色" style="width: 100%">
+            <el-option label="普通用户" :value="false" />
+            <el-option label="管理员" :value="true" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态" prop="is_active">
+          <el-select v-model="editForm.is_active" placeholder="请选择状态" style="width: 100%">
+            <el-option label="禁用" :value="false" />
+            <el-option label="激活" :value="true" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleSaveEdit" :loading="editLoading">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
+import { Search, Edit } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminApi } from '@/api/admin'
 import { useAuthStore } from '@/store/auth'
@@ -115,8 +175,8 @@ const users = ref([])
 
 const filters = ref({
   search: '',
-  is_admin: undefined,
-  is_active: undefined
+  is_admin: '',
+  is_active: ''
 })
 
 const pagination = ref({
@@ -125,6 +185,29 @@ const pagination = ref({
   total: 0
 })
 
+// 编辑对话框
+const editDialogVisible = ref(false)
+const editLoading = ref(false)
+const editFormRef = ref(null)
+const editForm = ref({
+  id: null,
+  username: '',
+  email: '',
+  is_admin: false,
+  is_active: true
+})
+
+const editFormRules = {
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
+  ],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+  ]
+}
+
 // 获取用户列表
 const fetchUsers = async () => {
   loading.value = true
@@ -132,15 +215,10 @@ const fetchUsers = async () => {
     const params = {
       page: pagination.value.page,
       page_size: pagination.value.page_size,
-      ...filters.value
+      search: filters.value.search || undefined,
+      is_admin: filters.value.is_admin || undefined,
+      is_active: filters.value.is_active || undefined
     }
-
-    // 移除空值
-    Object.keys(params).forEach(key => {
-      if (params[key] === undefined || params[key] === '') {
-        delete params[key]
-      }
-    })
 
     const response = await adminApi.getUsers(params)
     users.value = response.data.items
@@ -153,7 +231,14 @@ const fetchUsers = async () => {
   }
 }
 
-// 分页处理函数
+// 获取图片URL
+const getImageUrl = (path) => {
+  if (!path) return ''
+  if (path.startsWith('http')) return path
+  return import.meta.env.VITE_API_BASE_URL + path
+}
+
+// 分页处理
 const handlePageChange = (val) => {
   pagination.value.page = val
   fetchUsers()
@@ -162,6 +247,52 @@ const handlePageChange = (val) => {
 const handleSizeChange = (val) => {
   pagination.value.page_size = val
   fetchUsers()
+}
+
+// 编辑用户
+const handleEdit = (row) => {
+  editForm.value = {
+    id: row.id,
+    username: row.username,
+    email: row.email || '',
+    is_admin: row.is_admin,
+    is_active: row.is_active
+  }
+  editDialogVisible.value = true
+}
+
+const handleEditDialogClose = () => {
+  editFormRef.value?.resetFields()
+  editForm.value = {
+    id: null,
+    username: '',
+    email: '',
+    is_admin: false,
+    is_active: true
+  }
+}
+
+const handleSaveEdit = async () => {
+  const valid = await editFormRef.value?.validate().catch(() => false)
+  if (!valid) return
+
+  editLoading.value = true
+  try {
+    await adminApi.updateUser(editForm.value.id, {
+      username: editForm.value.username,
+      email: editForm.value.email,
+      is_admin: editForm.value.is_admin,
+      is_active: editForm.value.is_active
+    })
+    ElMessage.success('更新用户成功')
+    editDialogVisible.value = false
+    await fetchUsers()
+  } catch (error) {
+    console.error('Failed to update user:', error)
+    ElMessage.error('更新用户失败')
+  } finally {
+    editLoading.value = false
+  }
 }
 
 // 设为管理员
@@ -300,51 +431,67 @@ onMounted(() => {
   background: transparent;
 }
 
-.table-card :deep(.el-table__row) {
-  background: var(--cinema-dark);
+.table-card :deep(.el-table__header-wrapper) {
+  background: var(--bg-dark);
 }
 
-.table-card :deep(.el-table__row--striped) {
-  background: var(--cinema-charcoal);
+.table-card :deep(.el-table__header) {
+  background: var(--bg-dark);
+}
+
+.table-card :deep(.el-table__row) {
+  background: transparent;
 }
 
 .table-card :deep(.el-table__row:hover) {
-  background: rgba(212, 175, 55, 0.1) !important;
-}
-
-.table-card :deep(.el-table th) {
-  background: var(--cinema-silver);
-  color: var(--text-primary);
-}
-
-.table-card :deep(.el-table td) {
-  border-color: var(--cinema-silver);
+  background: var(--bg-light) !important;
 }
 
 .pagination-container {
   padding: var(--space-lg);
   display: flex;
   justify-content: flex-end;
-}
-
-.pagination-container :deep(.el-pagination) {
-  color: var(--text-secondary);
-}
-
-.pagination-container :deep(.el-pagination .el-pager li),
-.pagination-container :deep(.el-pagination button) {
-  background: var(--cinema-dark);
-  border-color: var(--cinema-silver);
-}
-
-.pagination-container :deep(.el-pagination .el-pager li.active) {
-  background: var(--gold-primary);
-  color: var(--cinema-black);
+  border-top: 1px solid var(--cinema-silver);
 }
 
 .action-buttons {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: var(--space-xs);
+  justify-content: flex-start;
+}
+
+:deep(.el-form-item__label) {
+  color: var(--text-light);
+}
+
+:deep(.el-input__inner),
+:deep(.el-select .el-input__inner) {
+  background: var(--bg-dark);
+  border-color: var(--cinema-silver);
+  color: var(--text-light);
+}
+
+:deep(.el-input__inner:focus),
+:deep(.el-select .el-input__inner:focus) {
+  border-color: var(--primary-color);
+}
+
+:deep(.el-tag) {
+  border: none;
+}
+
+:deep(.el-dialog) {
+  background: var(--cinema-gray);
+  border: 1px solid var(--cinema-silver);
+}
+
+:deep(.el-dialog__title) {
+  color: var(--text-gold);
+  font-family: var(--font-display);
+}
+
+:deep(.el-dialog__body) {
+  color: var(--text-light);
 }
 </style>

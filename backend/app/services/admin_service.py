@@ -158,7 +158,9 @@ class AdminService:
                 "is_admin": user.is_admin,
                 "is_active": user.is_active,
                 "ratings_count": stats["ratings_count"],
-                "behaviors_count": stats["behaviors_count"]
+                "watch_count": stats["watch_count"],
+                "favorite_count": stats["favorite_count"],
+                "browse_count": stats["browse_count"]
             })
 
         total_pages = (total + page_size - 1) // page_size if total > 0 else 0
@@ -222,8 +224,14 @@ class AdminService:
         if user_id == current_admin_id:
             raise ValueError("不能删除自己")
 
-        # 使用原生SQL删除用户及其关联数据
-        async with db.begin():
+        # 检查用户是否存在
+        user_stmt = select(User).where(User.id == user_id)
+        user_result = await db.execute(user_stmt)
+        user = user_result.scalar_one_or_none()
+        if not user:
+            raise ValueError("用户不存在")
+
+        try:
             # 删除评分记录
             await db.execute(
                 text("DELETE FROM ratings WHERE user_id = :user_id"),
@@ -248,11 +256,28 @@ class AdminService:
             except Exception:
                 pass  # 表可能不存在
 
+            # 删除评论点赞记录
+            try:
+                await db.execute(
+                    text("DELETE FROM comment_likes WHERE user_id = :user_id"),
+                    {"user_id": user_id}
+                )
+            except Exception:
+                pass  # 表可能不存在
+
             # 删除用户
             await db.execute(
                 text("DELETE FROM users WHERE id = :user_id"),
                 {"user_id": user_id}
             )
+
+            # 提交事务
+            await db.commit()
+            
+        except Exception as e:
+            # 回滚事务
+            await db.rollback()
+            raise ValueError(f"删除用户失败: {str(e)}")
 
     async def get_ratings_admin(
         self,

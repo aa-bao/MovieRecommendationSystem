@@ -1,0 +1,105 @@
+# 依赖和构建文件
+node_modules/
+*.log
+
+# Python 相关文件
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# 数据库文件
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# IDE 和编辑器配置
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.DS_Store
+
+# 生产构建输出
+dist/
+dist-ssr/
+*.local
+
+# 环境变量文件
+.env
+.env.local
+.env.*.local
+
+# 日志文件
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 测试相关文件
+coverage/
+*.lcov
+.nyc_output
+
+# 临时文件
+*.tmp
+*.temp
+.cache/
+
+# 操作系统生成文件
+Thumbs.db
+.DS_Store
+
+# 包含机密信息的配置文件
+secrets.toml
+config.prod.toml
+
+# Docker 相关
+docker-compose.override.yml
+
+# 备份文件
+*.bak
+*.backup
+
+# 上传文件
+uploads/
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.pdf
+
+jupyter/
+# 机器学习模型文件
+backend/app/models/ml/
+*.pkl
+*.cbm
+*.txt
+*.pth
+*.pt

@@ -90,6 +90,12 @@
           </template>
         </el-table-column>
 
+        <el-table-column prop="watch_count" label="观看人数" width="100" align="center">
+          <template #default="{ row }">
+            <span>{{ row.watch_count || 0 }}</span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <div class="action-buttons">

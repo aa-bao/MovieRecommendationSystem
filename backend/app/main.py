@@ -19,15 +19,26 @@ async def lifespan(app: FastAPI):
     # 启动
     print("正在启动电影推荐 API...")
     print(f"模型路径: {settings.svd_model_path}")
-    print(f"数据库: {settings.database_url.split('@')[-1]}")
 
     # 启动时预加载推荐模型
     try:
         from app.core.recommendation import recommendation_engine
         await recommendation_engine.initialize()
         print("SVD 模型加载成功")
+    except FileNotFoundError as e:
+        print(f"警告: 模型文件未找到: {e}")
     except Exception as e:
         print(f"警告: SVD 模型加载失败: {e}")
+
+    # 预加载效果最好的Stacking集成模型
+    try:
+        from app.core.recommendation import stacking_recommendation_engine
+        await stacking_recommendation_engine.initialize()
+        print("Stacking集成模型 (stacking_ensemble_pre.pkl) 加载成功")
+    except FileNotFoundError as e:
+        print(f"警告: Stacking模型文件未找到: {e}")
+    except Exception as e:
+        print(f"警告: Stacking模型加载失败: {e}")
 
     # 启动定时任务调度器
     try:
@@ -110,7 +121,8 @@ from app.api.v1 import (
     users as v1_users,
     user_behavior as v1_user_behavior,
     admin as v1_admin,
-    comment_likes as v1_comment_likes
+    comment_likes as v1_comment_likes,
+    banners as v1_banners
 )
 
 # API v1 路由（ 薄层 + 服务层 + CRUD 层）
@@ -122,6 +134,7 @@ app.include_router(v1_users.router, prefix="/api/v1/users", tags=["用户管理 
 app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["用户行为 v1"])
 app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
 app.include_router(v1_comment_likes.router, prefix="/api/v1/comment-likes", tags=["评论点赞 v1"])
+app.include_router(v1_banners.router, prefix="/api/v1/banners", tags=["轮播图 v1"])
 
 # 其他路由
 app.include_router(uploads.router, prefix="/api/uploads", tags=["文件上传"])

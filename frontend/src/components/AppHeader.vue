@@ -47,7 +47,7 @@
         <template v-if="authStore.isAuthenticated">
           <el-dropdown @command="handleCommand">
             <span class="user-dropdown">
-              <el-avatar :size="32" :src="authStore.user?.avatar">
+              <el-avatar :size="32" :src="getImageUrl(authStore.user?.avatar)">
                 {{ authStore.user?.username?.charAt(0).toUpperCase() }}
               </el-avatar>
               <span class="username">{{ authStore.user?.username }}</span>
@@ -75,6 +75,8 @@
       </div>
     </div>
   </header>
+  <!-- 占位元素，防止内容被header遮挡 -->
+  <div class="header-spacer"></div>
 </template>
 
 <script setup>
@@ -82,9 +84,11 @@ import { useRouter } from 'vue-router'
 import { Film, ArrowDown, Setting, Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../store/auth'
+import { useImageUrl } from '../composables/useImageUrl'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { getImageUrl } = useImageUrl()
 
 const handleCommand = async (command) => {
   switch (command) {
@@ -306,6 +310,11 @@ const handleHistory = () => {
   background: linear-gradient(135deg, #f7ef8a, #d4af37) !important;
 }
 
+/* 占位元素，高度与header相同 */
+.header-spacer {
+  height: 72px;
+}
+
 @media (max-width: 768px) {
   .header-container {
     padding: var(--space-sm) var(--space-md);
@@ -317,6 +326,10 @@ const handleHistory = () => {
 
   .logo span {
     display: none;
+  }
+
+  .header-spacer {
+    height: 60px;
   }
 }
 </style>

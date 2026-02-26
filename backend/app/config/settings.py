@@ -34,7 +34,7 @@ class DatabaseConfig(BaseConfig):
             "mysql+pymysql://",
         )
         if not any(v.startswith(prefix) for prefix in valid_prefixes):
-            raise ValueError("数据库 URL 必须使用 MySQL 或 PostgreSQL")
+            raise ValueError("数据库 URL 必须使用 MySQL ")
         return v
 
 
@@ -50,19 +50,70 @@ class JWTConfig(BaseConfig):
 
 class ModelConfig(BaseConfig):
     """机器学习模型配置。"""
-    model_dir: str = Field(default="app/models/ml/torch", description="模型目录")
+    model_dir: str = Field(default="backend/app/models/ml", description="模型目录")
     svd_model_filename: str = Field(default="SVD_model_pytorch.pth", description="SVD 模型文件名")
     encoders_filename: str = Field(default="encoders.pkl", description="编码器文件名")
+    ncf_model_filename: str = Field(default="NCF_model_pytorch.pth", description="NCF 模型文件名")
+    ncf_encoders_filename: str = Field(default="ncf_encoders.pkl", description="NCF 编码器文件名")
+    ncf_model_optimized_filename: str = Field(default="NCF_model_pytorch_optimized.pth", description="优化后的NCF模型文件名")
+    ncf_encoders_optimized_filename: str = Field(default="ncf_encoders_optimized.pkl", description="优化后的NCF编码器文件名")
+    stacking_ensemble_filename: str = Field(default="stacking_ensemble_pre.pkl", description="Stacking集成模型文件名")
+    feature_columns_filename: str = Field(default="feature_columns_enhanced.pkl", description="特征列配置文件名")
+    xgboost_enhanced_filename: str = Field(default="xgboost_enhanced_pre.pkl", description="增强版XGBoost模型文件名")
 
     @property
     def svd_model_path(self) -> str:
         """获取 SVD 模型完整路径。"""
-        return os.path.join(self.model_dir, self.svd_model_filename)
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.svd_model_filename)
 
     @property
     def encoders_path(self) -> str:
         """获取编码器完整路径。"""
-        return os.path.join(self.model_dir, self.encoders_filename)
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.encoders_filename)
+
+    @property
+    def ncf_model_path(self) -> str:
+        """获取 NCF 模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_model_filename)
+
+    @property
+    def ncf_encoders_path(self) -> str:
+        """获取 NCF 编码器完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_encoders_filename)
+
+    @property
+    def ncf_model_optimized_path(self) -> str:
+        """获取优化后的NCF模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_model_optimized_filename)
+
+    @property
+    def ncf_encoders_optimized_path(self) -> str:
+        """获取优化后的NCF编码器完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_encoders_optimized_filename)
+
+    @property
+    def stacking_ensemble_path(self) -> str:
+        """获取 Stacking 集成模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.stacking_ensemble_filename)
+
+    @property
+    def feature_columns_path(self) -> str:
+        """获取特征列配置完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.feature_columns_filename)
+
+    @property
+    def xgboost_enhanced_path(self) -> str:
+        """获取增强版XGBoost模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.xgboost_enhanced_filename)
 
 
 class RecommendationConfig(BaseConfig):
@@ -82,22 +133,21 @@ class RecommendationConfig(BaseConfig):
 
 
 class ServerConfig(BaseConfig):
-    """服务器配置。"""
+    """服务器配置"""
     host: str = Field(default="0.0.0.0", description="服务器主机")
     port: int = Field(default=8000, description="服务器端口")
     reload: bool = Field(default=True, description="是否启用热重载")
 
 
 class ImportConfig(BaseConfig):
-    """数据导入配置。"""
+    """数据导入配置"""
     import_batch_size: int = Field(default=10000, description="批量导入大小")
 
 
 class Settings(BaseConfig):
     """
-    应用程序总配置。
-
-    组合所有子配置模块。
+    应用程序总配置
+    组合所有子配置模块
     """
     # 子配置
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
@@ -124,6 +174,38 @@ class Settings(BaseConfig):
     @property
     def svd_model_path(self) -> str:
         return self.models.svd_model_path
+
+    @property
+    def encoders_path(self) -> str:
+        return self.models.encoders_path
+
+    @property
+    def ncf_model_path(self) -> str:
+        return self.models.ncf_model_path
+
+    @property
+    def ncf_encoders_path(self) -> str:
+        return self.models.ncf_encoders_path
+
+    @property
+    def ncf_model_optimized_path(self) -> str:
+        return self.models.ncf_model_optimized_path
+
+    @property
+    def ncf_encoders_optimized_path(self) -> str:
+        return self.models.ncf_encoders_optimized_path
+
+    @property
+    def stacking_ensemble_path(self) -> str:
+        return self.models.stacking_ensemble_path
+
+    @property
+    def feature_columns_path(self) -> str:
+        return self.models.feature_columns_path
+
+    @property
+    def xgboost_enhanced_path(self) -> str:
+        return self.models.xgboost_enhanced_path
 
     @property
     def jwt_secret_key(self) -> str:

@@ -1,8 +1,6 @@
 """
 FastAPI 路由的依赖注入（兼容层）。
-
 此文件保留用于向后兼容，新的依赖注入在 api/deps.py 中。
-旧版 API 路由仍使用此文件。
 """
 from typing import AsyncGenerator, Optional
 from fastapi import Depends, Header, HTTPException, status

@@ -23,7 +23,9 @@ class MovieService:
         page: int = 1,
         page_size: int = 20,
         search: Optional[str] = None,
-        min_rating: Optional[float] = None
+        min_rating: Optional[float] = None,
+        category: Optional[str] = None,
+        year: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         获取电影列表（分页、搜索、筛选）。
@@ -56,6 +58,27 @@ class MovieService:
         # 评分筛选 - 从 rating JSON 字段中获取 average_rating
         if min_rating is not None:
             stmt = stmt.where(func.json_extract(Movie.rating, "$.average_rating") >= min_rating)
+
+        # 分类筛选
+        if category:
+            stmt = stmt.where(Movie.genres.like(f"%{category}%"))
+
+        # 年代筛选 - 根据年份范围筛选
+        if year:
+            year_ranges = {
+                "2020年代": (2020, 2029),
+                "2010年代": (2010, 2019),
+                "2000年代": (2000, 2009),
+                "90年代": (1990, 1999),
+                "80年代": (1980, 1989),
+                "更早": (0, 1979)
+            }
+            if year in year_ranges:
+                start_year, end_year = year_ranges[year]
+                stmt = stmt.where(
+                    Movie.release_year >= start_year,
+                    Movie.release_year <= end_year
+                )
 
         # 获取总数
         count_stmt = select(func.count()).select_from(stmt.subquery())

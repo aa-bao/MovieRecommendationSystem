@@ -153,6 +153,35 @@
           >
             我要写短评
           </el-button>
+          <div class="video-links">
+            <el-button
+              v-if="movie.tencent_video_url"
+              type="info"
+              size="large"
+              class="video-link-btn"
+              @click="openVideoLink(movie.tencent_video_url)"
+            >
+              腾讯视频
+            </el-button>
+            <el-button
+              v-if="movie.iqiyi_url"
+              type="warning"
+              size="large"
+              class="video-link-btn"
+              @click="openVideoLink(movie.iqiyi_url)"
+            >
+              爱奇艺
+            </el-button>
+            <el-button
+              v-if="movie.mango_url"
+              type="success"
+              size="large"
+              class="video-link-btn"
+              @click="openVideoLink(movie.mango_url)"
+            >
+              芒果TV
+            </el-button>
+          </div>
           <div class="my-rating-inline">
             <span class="rating-label">评价：</span>
             <span class="rating-stars-inline">
@@ -599,6 +628,11 @@ const handleFavorite = async () => {
   isFavorited.value = true
 }
 
+const openVideoLink = (url) => {
+  if (!url) return
+  window.open(url, '_blank')
+}
+
 </script>
 
 <style scoped>
@@ -839,6 +873,17 @@ const handleFavorite = async () => {
   background: var(--cinema-gray);
   border-radius: var(--radius-lg);
   border: 1px solid var(--gold-dark);
+}
+
+.video-links {
+  display: flex;
+  gap: var(--space-md);
+  margin-left: auto;
+}
+
+.video-link-btn {
+  font-size: var(--text-sm);
+  padding: var(--space-sm) var(--space-lg);
 }
 
 .action-btn {
@@ -1127,6 +1172,17 @@ const handleFavorite = async () => {
 
   .action-btn {
     width: 100%;
+  }
+
+  .video-links {
+    margin-left: 0;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .video-link-btn {
+    flex: 1;
+    min-width: 100px;
   }
 
   .my-rating-inline {

@@ -214,7 +214,6 @@ watch(() => route.query.category, (newCategory) => {
   padding: var(--space-4xl) var(--space-xl);
   position: relative;
   overflow: hidden;
-  border-bottom: 2px solid var(--gold-primary);
 }
 
 .page-banner::before {

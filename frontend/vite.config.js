@@ -7,11 +7,9 @@ export default defineConfig({
   plugins: [
     vue(),
     vueDevTools({
-      componentInspector: {
-        enabled: true,
-        toggleButtonVisibility: 'always',
-        toggleButtonPos: 'bottom-center',
-      },
+      devtools: {
+        enabled: false
+      }
     }),
   ],
   resolve: {

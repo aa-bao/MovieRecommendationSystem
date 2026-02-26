@@ -81,8 +81,10 @@ async def get_cache_status(db: AsyncSession = Depends(get_db)):
     )
     distinct_users = user_count.scalar()
 
-    # 检查模型文件是否存在
-    model_exists = os.path.exists(settings.svd_model_path)
+    # 检查Stacking模型文件是否存在（现在使用的是效果最好的Stacking模型）
+    stacking_model_exists = os.path.exists(settings.stacking_ensemble_path)
+    # 同时检查SVD模型文件，确保兼容性
+    svd_model_exists = os.path.exists(settings.svd_model_path)
     encoders_exists = os.path.exists(os.path.join(os.path.dirname(settings.svd_model_path), "encoders.pkl"))
 
     return {
@@ -91,13 +93,15 @@ async def get_cache_status(db: AsyncSession = Depends(get_db)):
             "today_records": today_records,
             "distinct_users": distinct_users,
             "latest_date": today.strftime("%Y-%m-%d"),
-            "model_version": "SVD_model_pytorch.pth"
+            "model_version": "stacking_ensemble_pre.pkl"  # 更新为当前使用的模型版本
         },
         "model_info": {
-            "model_loaded": os.path.exists(settings.svd_model_path),
-            "model_file_exists": model_exists,
+            "primary_model": "Stacking集成模型",
+            "stacking_model_exists": stacking_model_exists,
+            "svd_model_exists": svd_model_exists,
             "encoders_file_exists": encoders_exists,
-            "model_path": settings.svd_model_path
+            "stacking_model_path": settings.stacking_ensemble_path,
+            "svd_model_path": settings.svd_model_path
         },
-        "status": "ready" if total_records > 0 and model_exists and encoders_exists else "not_ready"
+        "status": "ready" if total_records > 0 and stacking_model_exists and encoders_exists else "not_ready"
     }

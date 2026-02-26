@@ -192,20 +192,49 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
             user_id: 用户 ID
 
         Returns:
-            包含评分数量和行为记录数量的字典
+            包含评分数量、观看数、收藏数、浏览数和行为记录数量的字典
         """
+        from app.models.user_history import BehaviorType
+
         # 统计评分数量
         rating_stmt = select(func.count()).where(Rating.user_id == user_id)
         rating_result = await db.execute(rating_stmt)
         ratings_count = rating_result.scalar() or 0
 
-        # 统计行为记录数量
+        # 统计观看数量 (watch 行为)
+        watch_stmt = select(func.count()).where(
+            UserHistory.user_id == user_id,
+            UserHistory.behavior_type == BehaviorType.WATCH
+        )
+        watch_result = await db.execute(watch_stmt)
+        watch_count = watch_result.scalar() or 0
+
+        # 统计收藏数量 (favorite 行为)
+        favorite_stmt = select(func.count()).where(
+            UserHistory.user_id == user_id,
+            UserHistory.behavior_type == BehaviorType.FAVORITE
+        )
+        favorite_result = await db.execute(favorite_stmt)
+        favorite_count = favorite_result.scalar() or 0
+
+        # 统计浏览数量 (browse 行为)
+        browse_stmt = select(func.count()).where(
+            UserHistory.user_id == user_id,
+            UserHistory.behavior_type == BehaviorType.BROWSE
+        )
+        browse_result = await db.execute(browse_stmt)
+        browse_count = browse_result.scalar() or 0
+
+        # 统计行为记录总数
         behavior_stmt = select(func.count()).where(UserHistory.user_id == user_id)
         behavior_result = await db.execute(behavior_stmt)
         behaviors_count = behavior_result.scalar() or 0
 
         return {
             "ratings_count": ratings_count,
+            "watch_count": watch_count,
+            "favorite_count": favorite_count,
+            "browse_count": browse_count,
             "behaviors_count": behaviors_count,
         }
 

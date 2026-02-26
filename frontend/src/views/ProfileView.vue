@@ -20,9 +20,9 @@
           <div class="user-info">
             <div class="name-row">
               <h1 class="user-name">{{ authStore.user?.username }}</h1>
-              <el-tag type="warning" effect="dark" class="level-badge">LV.5 资深影迷</el-tag>
+             
             </div>
-            <p class="user-bio">“电影是每秒 24 格的真理。” —— 戈达尔</p>
+            
             <div class="meta-row">
               <span class="join-date">
                 <el-icon>
@@ -30,7 +30,7 @@
                 </el-icon>
                 注册于 {{ formatDate(authStore.user?.create_time) }}
               </span>
-              <span class="divider">•</span>
+              
               <span class="location">
                 <el-icon>
                   <Location />
@@ -48,16 +48,16 @@
             <span class="stat-desc">已评分</span>
           </div>
           <div class="stat-item">
-            <span class="stat-num">{{ userStore.stats?.watchlist_count || 12 }}</span>
+            <span class="stat-num">{{ userStore.stats?.total_collects || 0 }}</span>
             <span class="stat-desc">想看</span>
           </div>
           <div class="stat-item">
-            <span class="stat-num">{{ userStore.stats?.favorites_count || 8 }}</span>
+            <span class="stat-num">{{ userStore.stats?.total_favorites || 0 }}</span>
             <span class="stat-desc">收藏</span>
           </div>
           <div class="stat-item">
-            <span class="stat-num">98%</span>
-            <span class="stat-desc">好评率</span>
+            <span class="stat-num">{{ userStore.stats?.total_watches || 0 }}</span>
+            <span class="stat-desc">已看过</span>
           </div>
         </div>
       </div>
@@ -73,14 +73,7 @@
           <!-- Tab 1: 评分记录 -->
           <el-tab-pane label="评分记录" name="ratings">
             <div class="tab-panel">
-              <div class="section-header">
-                <h2>我的观影足迹</h2>
-                <el-button text type="primary" @click="navigateToRatings">
-                  管理所有评分 <el-icon>
-                    <ArrowRight />
-                  </el-icon>
-                </el-button>
-              </div>
+              
 
               <div class="ratings-timeline">
                 <div v-if="userStore.myRatings.length > 0" class="timeline-list">
@@ -123,10 +116,7 @@
           <!-- Tab 2: 待看片单 -->
           <el-tab-pane label="待看片单" name="watchlist">
             <div class="tab-panel">
-              <div class="section-header">
-                <h2>待看清单</h2>
-                <el-button type="primary" size="small" icon="Plus">添加电影</el-button>
-              </div>
+              
               <div class="watchlist-grid">
                 <div v-if="filteredMovies('collects').length > 0" v-for="item in filteredMovies('collects')" :key="item.id" class="watchlist-item" @click="viewMovie(item.movie_id)">
                   <div class="wl-poster">
@@ -156,10 +146,7 @@
           <!-- Tab 3: 我的收藏 -->
           <el-tab-pane label="我的收藏" name="favorites">
             <div class="tab-panel">
-              <div class="section-header">
-                <h2>收藏的电影</h2>
-                <el-button type="primary" size="small" icon="Star">管理收藏</el-button>
-              </div>
+              
               <div class="favorites-grid">
                 <div v-if="filteredMovies('favorites').length > 0" v-for="item in filteredMovies('favorites')" :key="item.id" class="favorite-item" @click="viewMovie(item.movie_id)">
                   <div class="favorite-poster">
@@ -182,10 +169,7 @@
           <!-- Tab 4: 已看过 -->
           <el-tab-pane label="已看过" name="watched">
             <div class="tab-panel">
-              <div class="section-header">
-                <h2>已看过的电影</h2>
-                <el-button type="primary" size="small" icon="Check">管理已看过</el-button>
-              </div>
+              
               <div class="watched-grid">
                 <div v-if="filteredMovies('watches').length > 0" v-for="item in filteredMovies('watches')" :key="item.id" class="watched-item" @click="viewMovie(item.movie_id)">
                   <div class="watched-poster">
@@ -208,29 +192,24 @@
           <!-- Tab 4: 历史记录 -->
           <el-tab-pane label="历史记录" name="history">
             <div class="tab-panel">
-              <div class="section-header">
-                <h2>浏览历史</h2>
-                <el-button text type="primary" @click="clearHistory">
-                  清空历史 <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-              <div class="history-list">
+              
+              <div class="history-grid">
                 <div v-if="filteredMovies('histories').length > 0" v-for="item in filteredMovies('histories')" :key="item.id" class="history-item" @click="viewMovie(item.movie_id)">
                   <div class="history-poster">
                     <el-image :src="getImageUrl(item.movie?.poster_image)" fit="cover"
                       class="history-img" />
-                  </div>
-                  <div class="history-details">
-                    <h4>{{ item.movie?.title_cn || item.movie?.title_en }}</h4>
-                    <div class="history-meta">
-                      <span class="history-time">
-                        <el-icon><Clock /></el-icon>
-                        {{ formatDate(item.create_time) }}
-                      </span>
-                      <span class="history-type">{{ item.behavior_type === 'browse' ? '浏览' : '点击' }}</span>
+                    <div class="history-overlay">
+                      <el-button circle size="small" type="danger" icon="Delete" @click.stop="handleRemove(item.movie_id)"></el-button>
+                    </div>
+                    <div class="history-time-badge">
+                      <el-icon><Clock /></el-icon>
+                      {{ formatDate(item.create_time) }}
                     </div>
                   </div>
-                  <el-button text type="danger" icon="Delete" @click.stop="handleRemove(item.movie_id)"></el-button>
+                  <div class="history-info">
+                    <h4>{{ item.movie?.title_cn || item.movie?.title_en }}</h4>
+                    <span class="history-year">{{ item.movie?.release_year || '未知' }} · {{ item.movie?.genres?.join(' / ') || '未知类型' }}</span>
+                  </div>
                 </div>
                 <el-empty v-else description="还没有浏览历史，快去探索电影世界吧！" />
               </div>
@@ -241,21 +220,47 @@
           <el-tab-pane label="个人设置" name="settings">
             <div class="tab-panel settings-panel">
               <div class="settings-grid">
+                <!-- 头像设置 -->
+                <el-card class="setting-card avatar-card" shadow="hover">
+                  <template #header>
+                    <div class="card-header-row">
+                      <span><el-icon><User /></el-icon> 头像设置</span>
+                    </div>
+                  </template>
+                  <div class="avatar-upload-section">
+                    <div class="current-avatar" @click="triggerAvatarUpload">
+                      <el-avatar :size="100" :src="getImageUrl(authStore.user?.avatar)" class="upload-avatar-preview">
+                        {{ authStore.user?.username?.charAt(0).toUpperCase() }}
+                      </el-avatar>
+                      <div class="avatar-overlay">
+                        <el-icon><Camera /></el-icon>
+                        <span>点击更换</span>
+                      </div>
+                    </div>
+                    <input
+                      ref="avatarInputRef"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      style="display: none"
+                      @change="handleAvatarChange"
+                    />
+                    <div class="avatar-tips">
+                      <p>支持 JPG、PNG、WebP 格式</p>
+                      <p>文件大小不超过 2MB</p>
+                    </div>
+                  </div>
+                </el-card>
+
                 <!-- 基础设置 -->
                 <el-card class="setting-card" shadow="hover">
                   <template #header>
                     <div class="card-header-row">
-                      <span><el-icon>
-                          <User />
-                        </el-icon> 账户信息</span>
+                      <span><el-icon><EditPen /></el-icon> 账户信息</span>
                     </div>
                   </template>
                   <el-form :model="settingsForm" label-position="top">
                     <el-form-item label="昵称">
                       <el-input v-model="settingsForm.username" placeholder="修改昵称" />
-                    </el-form-item>
-                    <el-form-item label="个性签名">
-                      <el-input type="textarea" v-model="settingsForm.bio" :rows="3" placeholder="说点什么..." />
                     </el-form-item>
                     <el-button type="primary" class="w-100" @click="saveSettings" :loading="loading">保存更改</el-button>
                   </el-form>
@@ -265,9 +270,7 @@
                 <el-card class="setting-card" shadow="hover">
                   <template #header>
                     <div class="card-header-row">
-                      <span><el-icon>
-                          <Lock />
-                        </el-icon> 安全中心</span>
+                      <span><el-icon><Lock /></el-icon> 安全中心</span>
                     </div>
                   </template>
                   <div class="security-list">
@@ -278,14 +281,6 @@
                       </div>
                       <el-button text type="primary" @click="showPasswordModal = true">修改</el-button>
                     </div>
-                    <el-divider />
-                    <div class="sec-item">
-                      <div class="sec-info">
-                        <div class="sec-title">隐私设置</div>
-                        <div class="sec-desc">管理谁可以看到您的观影记录</div>
-                      </div>
-                      <el-switch v-model="securityForm.privacySettings" />
-                    </div>
                   </div>
                 </el-card>
               </div>
@@ -295,13 +290,61 @@
       </div>
     </div>
   </div>
+
+  <!-- 修改密码弹窗 -->
+  <el-dialog
+    v-model="showPasswordModal"
+    title="修改密码"
+    width="400px"
+    :close-on-click-modal="false"
+  >
+    <el-form
+      ref="passwordFormRef"
+      :model="passwordForm"
+      :rules="passwordRules"
+      label-position="top"
+    >
+      <el-form-item label="旧密码" prop="oldPassword">
+        <el-input
+          v-model="passwordForm.oldPassword"
+          type="password"
+          placeholder="请输入旧密码"
+          show-password
+        />
+      </el-form-item>
+      <el-form-item label="新密码" prop="newPassword">
+        <el-input
+          v-model="passwordForm.newPassword"
+          type="password"
+          placeholder="请输入新密码"
+          show-password
+        />
+      </el-form-item>
+      <el-form-item label="确认新密码" prop="confirmPassword">
+        <el-input
+          v-model="passwordForm.confirmPassword"
+          type="password"
+          placeholder="请再次输入新密码"
+          show-password
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="showPasswordModal = false">取消</el-button>
+        <el-button type="primary" @click="handleUpdatePassword" :loading="passwordLoading">
+          确认修改
+        </el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  User, Calendar, Location, ArrowRight, Picture, Lock, Plus, Delete, Check, Star, Clock
+  User, Calendar, Location, ArrowRight, Picture, Lock, Plus, Delete, Check, Star, Clock, Camera, EditPen
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 // 假设这些 store 存在
@@ -309,6 +352,7 @@ import { useAuthStore } from '../store/auth'
 import { useUserStore } from '../store/user'
 import { useImageUrl } from '../composables/useImageUrl'
 import { behaviorApi } from '../api/behavior'
+import { userApi } from '../api/user'
 
 const { getImageUrl } = useImageUrl()
 const router = useRouter()
@@ -325,16 +369,123 @@ const filteredMovies = (tabKey) => {
 }
 
 const settingsForm = ref({
-  username: authStore.user?.username || '',
-  bio: '热爱电影，热爱生活。'
+  username: authStore.user?.username || ''
 })
 
 const securityForm = ref({
   privacySettings: true
 })
 
+// 头像上传相关
+const avatarInputRef = ref(null)
+const avatarLoading = ref(false)
+
+const triggerAvatarUpload = () => {
+  avatarInputRef.value?.click()
+}
+
+const handleAvatarChange = async (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+
+  // 验证文件类型
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    ElMessage.error('只支持 JPG、PNG、WebP 格式的图片')
+    return
+  }
+
+  // 验证文件大小 (2MB)
+  const maxSize = 2 * 1024 * 1024
+  if (file.size > maxSize) {
+    ElMessage.error('图片大小不能超过 2MB')
+    return
+  }
+
+  avatarLoading.value = true
+  try {
+    const response = await userApi.uploadAvatar(file)
+    // 更新本地用户数据
+    if (response.data?.user) {
+      authStore.user = response.data.user
+      localStorage.setItem('user', JSON.stringify(response.data.user))
+    }
+    ElMessage.success('头像上传成功')
+  } catch (error) {
+    console.error('上传头像失败:', error)
+    ElMessage.error(error.response?.data?.detail || '头像上传失败')
+  } finally {
+    avatarLoading.value = false
+    // 清空 input 值，允许重复选择同一文件
+    event.target.value = ''
+  }
+}
+
+// 密码修改相关
+const passwordFormRef = ref(null)
+const passwordLoading = ref(false)
+const passwordForm = ref({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+
+const validateConfirmPassword = (rule, value, callback) => {
+  if (value !== passwordForm.value.newPassword) {
+    callback(new Error('两次输入的密码不一致'))
+  } else {
+    callback()
+  }
+}
+
+const passwordRules = {
+  oldPassword: [
+    { required: true, message: '请输入旧密码', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, message: '密码长度不能少于6位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    { validator: validateConfirmPassword, trigger: 'blur' }
+  ]
+}
+
+const handleUpdatePassword = async () => {
+  if (!passwordFormRef.value) return
+
+  await passwordFormRef.value.validate(async (valid) => {
+    if (!valid) return
+
+    passwordLoading.value = true
+    try {
+      await userApi.updatePassword({
+        old_password: passwordForm.value.oldPassword,
+        new_password: passwordForm.value.newPassword
+      })
+      ElMessage.success('密码修改成功')
+      showPasswordModal.value = false
+      // 重置表单
+      passwordForm.value = {
+        oldPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+      }
+    } catch (error) {
+      console.error('修改密码失败:', error)
+      ElMessage.error(error.response?.data?.detail || '密码修改失败')
+    } finally {
+      passwordLoading.value = false
+    }
+  })
+}
+
 
 onMounted(async () => {
+  // 初始化设置表单
+  settingsForm.value.username = authStore.user?.username || ''
+
   await Promise.all([
     userStore.fetchMyRatings(),
     userStore.fetchStats(),
@@ -347,10 +498,22 @@ const navigateToRatings = () => router.push('/ratings')
 
 const saveSettings = async () => {
   loading.value = true
-  setTimeout(() => {
-    loading.value = false
+  try {
+    const response = await userApi.updateProfile({
+      username: settingsForm.value.username
+    })
+    // 更新本地用户数据
+    if (response.data) {
+      authStore.user = response.data
+      localStorage.setItem('user', JSON.stringify(response.data))
+    }
     ElMessage.success('设置已保存')
-  }, 1000)
+  } catch (error) {
+    console.error('保存设置失败:', error)
+    ElMessage.error(error.response?.data?.detail || '保存设置失败')
+  } finally {
+    loading.value = false
+  }
 }
 
 // 处理删除操作
@@ -599,62 +762,95 @@ const formatDate = (dateString) => {
 }
 
 .tab-panel {
-  background: rgba(255, 255, 255, 0.02);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
   border-radius: 0 0 16px 16px;
   padding: 32px;
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(212, 175, 55, 0.05);
   border-top: none;
   min-height: 500px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.2);
 }
 
 :deep(.el-tabs__nav-wrap) {
   margin-bottom: 32px;
   border-bottom: 1px solid var(--border-color);
   background: rgba(255, 255, 255, 0.02);
-  padding: 0;
-  border-radius: 12px 12px 0 0;
+  padding: 0 50px;
+  border-radius: 16px 16px 0 0;
+  overflow: visible;
 }
 
+/* 基础 Tab 样式 */
 :deep(.el-tabs__item) {
   color: #9ca3af;
   font-size: 1.1rem;
   font-weight: 500;
-  padding: 0 32px;
+  padding: 0 32px !important;
   height: 64px;
   line-height: 64px;
   transition: all 0.3s ease;
   position: relative;
   margin: 0;
-}
-
-:deep(.el-tabs__nav-wrap .el-tabs__item:first-child.is-active) {
-  border-radius: 12px 8px 0 0 !important;
-  margin-left: 8px !important;
-}
-
-:deep(.el-tabs__nav-wrap .el-tabs__item:last-child.is-active) {
-  border-radius: 8px 12px 0 0 !important;
-  margin-right: 8px !important;
-}
-
-:deep(.el-tabs__item:hover) {
-  color: var(--primary-gold);
-  background: rgba(212, 175, 55, 0.1);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   border-radius: 8px 8px 0 0;
 }
 
-:deep(.el-tabs__nav-wrap .el-tabs__item.is-active) {
+/* 关键修复：使用更高优先级的选择器确保所有 Tab 悬停和激活状态对称 */
+:deep(.custom-tabs .el-tabs__nav-wrap .el-tabs__item.is-active),
+:deep(.custom-tabs .el-tabs__item.is-active) {
   color: var(--primary-gold) !important;
   font-weight: 600 !important;
   background: rgba(212, 175, 55, 0.15) !important;
   border-radius: 8px 8px 0 0 !important;
   transform: translateY(2px) !important;
+  /* 关键：左右对称的阴影 */
+  box-shadow: 
+    0 4px 20px rgba(212, 175, 55, 0.3), 
+    -2px 0 10px rgba(212, 175, 55, 0.1), 
+    2px 0 10px rgba(212, 175, 55, 0.1) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* 悬停状态也保持对称 */
+:deep(.custom-tabs .el-tabs__nav-wrap .el-tabs__item:hover),
+:deep(.custom-tabs .el-tabs__item:hover) {
+  color: var(--primary-gold);
+  background: rgba(212, 175, 55, 0.1);
+  border-radius: 8px 8px 0 0;
+  /* 悬停时也添加对称阴影 */
+  box-shadow: 
+    0 4px 20px rgba(212, 175, 55, 0.2), 
+    -2px 0 10px rgba(212, 175, 55, 0.05), 
+    2px 0 10px rgba(212, 175, 55, 0.05);
+}
+
+/* 确保第一个和最后一个 Tab 没有特殊的非对称样式 */
+:deep(.el-tabs__item:first-child),
+:deep(.el-tabs__item:last-child) {
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  border-radius: 8px 8px 0 0 !important;
+}
+
+:deep(.el-tabs__item:first-child.is-active),
+:deep(.el-tabs__item:last-child.is-active) {
+  border-radius: 8px 8px 0 0 !important;
+  box-shadow: 
+    0 4px 20px rgba(212, 175, 55, 0.3), 
+    -2px 0 10px rgba(212, 175, 55, 0.1), 
+    2px 0 10px rgba(212, 175, 55, 0.1) !important;
 }
 
 :deep(.el-tabs__active-bar) {
   background: linear-gradient(90deg, var(--primary-gold), #ffd700);
   height: 4px;
   border-radius: 2px;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.6);
 }
 
 /* Content Sections */
@@ -662,17 +858,17 @@ const formatDate = (dateString) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
-  padding: 0 20px;
-  height: 60px;
-  background: rgba(255, 255, 255, 0.02);
+  margin-bottom: 24px;
+  padding: 16px 24px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(212, 175, 55, 0.1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
 }
 
 .section-header h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.3rem;
   color: #fff;
   font-weight: 600;
   background: linear-gradient(135deg, #fff 0%, var(--primary-gold) 100%);
@@ -735,21 +931,21 @@ const formatDate = (dateString) => {
 .movie-card-horizontal {
   display: flex;
   gap: 20px;
-  background: var(--bg-card);
+  background: linear-gradient(135deg, var(--bg-card) 0%, rgba(37, 41, 50, 0.5) 100%);
   padding: 20px;
   border-radius: 16px;
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(212, 175, 55, 0.1);
   transition: all 0.3s ease;
   cursor: pointer;
   position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
 }
 
 .movie-card-horizontal:hover {
   transform: translateY(-4px);
   border-color: var(--primary-gold);
-  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.2);
-  background: linear-gradient(135deg, #1b1e26 0%, #252932 100%);
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.25);
+  background: linear-gradient(135deg, rgba(27, 30, 38, 0.8) 0%, rgba(37, 41, 50, 0.6) 100%);
 }
 
 .mini-poster {
@@ -829,32 +1025,34 @@ const formatDate = (dateString) => {
 /* Watchlist Grid */
 .watchlist-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px;
 }
 
 .watchlist-item {
   cursor: pointer;
-  transition: transform 0.3s ease;
+  transition: all 0.3s ease;
 }
 
 .watchlist-item:hover {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
 .wl-poster {
   position: relative;
   aspect-ratio: 2/3;
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
-  margin-bottom: 8px;
-  background: #252932;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #252932 0%, #1b1e26 100%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
   transition: all 0.3s ease;
+  border: 1px solid rgba(212, 175, 55, 0.05);
 }
 
 .wl-poster:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 32px rgba(212, 175, 55, 0.2);
+  border-color: rgba(212, 175, 55, 0.2);
 }
 
 .wl-img {
@@ -865,20 +1063,22 @@ const formatDate = (dateString) => {
 }
 
 .watchlist-item:hover .wl-img {
-  transform: scale(1.05);
+  transform: scale(1.08);
 }
 
 .wl-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 100%);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 20px;
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.3s ease;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .watchlist-item:hover .wl-overlay {
@@ -887,59 +1087,76 @@ const formatDate = (dateString) => {
 
 .wl-info h4 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
 }
 
 .wl-year {
-  font-size: 0.8rem;
-  color: #6b7280;
+  font-size: 0.85rem;
+  color: #9ca3af;
 }
 
 /* Favorites */
 .favorites-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px;
 }
 
 .favorite-item {
   cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.favorite-item:hover {
+  transform: translateY(-6px);
 }
 
 .favorite-poster {
   position: relative;
   aspect-ratio: 2/3;
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
-  margin-bottom: 8px;
-  background: #252932;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  transition: transform 0.3s ease;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #252932 0%, #1b1e26 100%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  transition: all 0.3s ease;
+  border: 1px solid rgba(212, 175, 55, 0.05);
 }
 
 .favorite-poster:hover {
-  transform: scale(1.05);
+  box-shadow: 0 12px 32px rgba(212, 175, 55, 0.2);
+  border-color: rgba(212, 175, 55, 0.2);
+  transform: scale(1.02);
 }
 
 .fav-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.favorite-item:hover .fav-img {
+  transform: scale(1.08);
 }
 
 .favorite-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.3s ease;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .favorite-item:hover .favorite-overlay {
@@ -948,47 +1165,51 @@ const formatDate = (dateString) => {
 
 .favorite-info h4 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
 }
 
 .favorite-year {
-  font-size: 0.8rem;
-  color: #6b7280;
+  font-size: 0.85rem;
+  color: #9ca3af;
 }
 
 /* Watched */
 .watched-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px;
 }
 
 .watched-item {
   cursor: pointer;
-  transition: transform 0.3s ease;
+  transition: all 0.3s ease;
 }
 
 .watched-item:hover {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
 .watched-poster {
   position: relative;
   aspect-ratio: 2/3;
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
-  margin-bottom: 8px;
-  background: #252932;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #252932 0%, #1b1e26 100%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
   transition: all 0.3s ease;
+  border: 1px solid rgba(212, 175, 55, 0.05);
 }
 
 .watched-poster:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 32px rgba(212, 175, 55, 0.2);
+  border-color: rgba(212, 175, 55, 0.2);
+  transform: scale(1.02);
 }
 
 .watched-img {
@@ -999,18 +1220,21 @@ const formatDate = (dateString) => {
 }
 
 .watched-item:hover .watched-img {
-  transform: scale(1.05);
+  transform: scale(1.08);
 }
 
 .watched-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.3s ease;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .watched-item:hover .watched-overlay {
@@ -1019,161 +1243,275 @@ const formatDate = (dateString) => {
 
 .watched-info h4 {
   margin: 0;
-  font-size: 0.95rem;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.watched-year {
-  font-size: 0.8rem;
-  color: #6b7280;
-}
-
-/* History */
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.history-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: var(--bg-card);
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  transition: all 0.3s ease;
-}
-
-.history-item:hover {
-  border-color: var(--primary-gold);
-  transform: translateX(4px);
-}
-
-.history-poster {
-  flex-shrink: 0;
-}
-
-.history-img {
-  width: 80px;
-  height: 120px;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.history-details {
-  flex: 1;
-}
-
-.history-details h4 {
-  margin: 0 0 8px 0;
   font-size: 1rem;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 500;
 }
 
-.history-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.history-time {
+.watched-year {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: #9ca3af;
+}
+
+/* History - Grid Layout */
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px;
+}
+
+.history-item {
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+.history-item:hover {
+  transform: translateY(-8px);
+}
+
+.history-poster {
+  position: relative;
+  aspect-ratio: 2/3;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #252932 0%, #1b1e26 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(212, 175, 55, 0.08);
+}
+
+.history-item:hover .history-poster {
+  box-shadow: 0 16px 48px rgba(212, 175, 55, 0.25);
+  border-color: rgba(212, 175, 55, 0.3);
+  transform: scale(1.03);
+}
+
+.history-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.history-item:hover .history-img {
+  transform: scale(1.1);
+}
+
+.history-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.65) 100%);
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 16px;
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.history-type {
-  font-size: 0.8rem;
-  color: var(--primary-gold);
-  background: rgba(212, 175, 55, 0.1);
-  padding: 2px 8px;
-  border-radius: 12px;
-  width: fit-content;
+.history-item:hover .history-overlay {
+  opacity: 1;
+}
+
+.history-info h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.history-year {
+  font-size: 0.85rem;
+  color: #9ca3af;
 }
 
 /* Settings */
 .settings-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  gap: 32px;
 }
 
 .setting-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, rgba(30, 32, 40, 0.8) 0%, rgba(20, 22, 28, 0.6) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.08);
   color: #fff;
-  border-radius: 12px;
-  transition: all 0.3s ease;
+  border-radius: 18px;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
 }
 
 .setting-card:hover {
-  border-color: var(--primary-gold);
-  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.15);
-  transform: translateY(-2px);
+  border-color: rgba(212, 175, 55, 0.25);
+  box-shadow: 0 12px 40px rgba(212, 175, 55, 0.2);
+  transform: translateY(-6px);
 }
 
 :deep(.el-card__header) {
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(255, 255, 255, 0.02);
-  padding: 16px 20px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+  padding: 24px 28px;
+  position: relative;
+}
+
+:deep(.el-card__header::before) {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.3) 50%, transparent 100%);
 }
 
 .card-header-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
+  gap: 12px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.3px;
 }
 
 :deep(.el-form-item__label) {
   color: #9ca3af;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  margin-bottom: 8px;
 }
 
 :deep(.el-input__wrapper) {
-  background: #0f1014;
-  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, rgba(15, 16, 20, 0.9) 0%, rgba(15, 16, 20, 0.7) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.1);
   box-shadow: none;
+  transition: all 0.3s ease;
+  border-radius: 8px;
+}
+
+:deep(.el-input__wrapper:hover) {
+  border-color: rgba(212, 175, 55, 0.2);
 }
 
 :deep(.el-input__inner) {
   color: #fff;
 }
 
+:deep(.el-input__inner:focus) {
+  border-color: var(--primary-gold);
+}
+
+.avatar-upload-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.avatar-uploader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 3px dashed rgba(212, 175, 55, 0.3);
+  background: linear-gradient(135deg, rgba(30, 32, 40, 0.6) 0%, rgba(20, 22, 28, 0.4) 100%);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.avatar-uploader:hover {
+  border-color: var(--primary-gold);
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+  transform: scale(1.05);
+}
+
+.avatar-preview {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-uploader-icon {
+  font-size: 32px;
+  color: var(--primary-gold);
+}
+
+.avatar-upload-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 20px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.1) 0%, rgba(212, 175, 55, 0.05) 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.15);
+}
+
+.tip-text {
+  font-size: 0.9rem;
+  color: #fff;
+  font-weight: 500;
+}
+
+.tip-size {
+  font-size: 0.8rem;
+  color: #9ca3af;
+}
+
+:deep(.el-upload) {
+  width: 100%;
+  height: 100%;
+}
+
+:deep(.el-upload__input) {
+  display: none;
+}
+
 .security-list {
-  padding: 10px 0;
+  padding: 12px 0;
 }
 
 .sec-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 0;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.sec-item:last-child {
+  border-bottom: none;
 }
 
 .sec-title {
   font-weight: 500;
   color: #fff;
+  font-size: 1rem;
 }
 
 .sec-desc {
   font-size: 0.85rem;
-  color: #6b7280;
-  margin-top: 4px;
+  color: #9ca3af;
+  margin-top: 6px;
 }
 
 .w-100 {
   width: 100%;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 /* Animations */
@@ -1268,5 +1606,69 @@ const formatDate = (dateString) => {
     align-items: center;
   }
 
+}
+
+/* Password Dialog */
+:deep(.password-dialog .el-dialog) {
+  background: linear-gradient(135deg, rgba(30, 32, 40, 0.95) 0%, rgba(20, 22, 28, 0.95) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+:deep(.password-dialog .el-dialog__header) {
+  border-bottom: 1px solid rgba(212, 175, 55, 0.1);
+  padding: 24px 28px;
+}
+
+:deep(.password-dialog .el-dialog__title) {
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.3px;
+}
+
+:deep(.password-dialog .el-dialog__body) {
+  padding: 28px;
+}
+
+:deep(.password-dialog .el-dialog__footer) {
+  border-top: 1px solid rgba(212, 175, 55, 0.1);
+  padding: 20px 28px;
+}
+
+:deep(.password-dialog .el-form-item__label) {
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+:deep(.password-dialog .el-input__wrapper) {
+  background: linear-gradient(135deg, rgba(15, 16, 20, 0.9) 0%, rgba(15, 16, 20, 0.7) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.1);
+  border-radius: 8px;
+}
+
+:deep(.password-dialog .el-input__wrapper:hover) {
+  border-color: rgba(212, 175, 55, 0.25);
+}
+
+:deep(.password-dialog .el-input__wrapper.is-focus) {
+  border-color: var(--primary-gold);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.1);
+}
+
+:deep(.password-dialog .el-input__inner) {
+  color: #fff;
+}
+
+:deep(.password-dialog .el-input__inner::placeholder) {
+  color: #6b7280;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

@@ -297,6 +297,9 @@ class UserHistoryService:
         Returns:
             包含各类行为统计的字典
         """
+        from app.models.rating import Rating
+
+        # 查询行为统计数据
         stmt = select(
             UserHistory.behavior_type,
             func.count(UserHistory.id)
@@ -311,13 +314,20 @@ class UserHistoryService:
             key = behavior_type.value if hasattr(behavior_type, 'value') else str(behavior_type)
             stats[key] = row[1]
 
+        # 查询评分数量
+        ratings_stmt = select(func.count(Rating.id)).where(Rating.user_id == user_id)
+        ratings_result = await db.execute(ratings_stmt)
+        total_ratings = ratings_result.scalar_one() or 0
+
         return {
             "user_id": user_id,
             "total_browses": stats.get("browse", 0),
             "total_watches": stats.get("watch", 0),
             "total_collects": stats.get("collect", 0),
             "total_favorites": stats.get("favorite", 0),
-            "total": sum(stats.values())
+            "total_ratings": total_ratings,
+            "total": sum(stats.values()),
+            "watched_movies": stats.get("watch", 0)  # 已看过的电影数量
         }
 
     async def get_behavior_tabs(

@@ -4,13 +4,16 @@
     <section class="carousel-section">
       <div class="carousel-container">
         <div class="carousel-overlay"></div>
+        <div v-if="loading" class="carousel-loading">
+          <div class="loading-spinner"></div>
+        </div>
         <el-carousel
-          v-if="moviesStore.hotMovies.length > 0"
+          v-else-if="bannerMovies.length > 0"
           :interval="5000"
           height="650px"
           class="main-carousel"
         >
-          <el-carousel-item v-for="movie in moviesStore.hotMovies.slice(0, 5)" :key="movie.id">
+          <el-carousel-item v-for="movie in bannerMovies" :key="movie.id">
             <div class="carousel-item">
               <img
                 :src="getImageUrl(movie.banner_image || movie.poster_image)"
@@ -22,7 +25,7 @@
                   <div class="movie-info">
                     <div class="movie-tag">
                       <span class="tag-line"></span>
-                      {{ movie.genres?.[0] || '剧情' }}
+                      {{ getFirstGenre(movie.genres) }}
                     </div>
                     <h2 class="movie-title">{{ movie.title_cn || movie.title_en }}</h2>
                     <p class="movie-description">{{ movie.description || '精彩剧情，值得一看' }}</p>
@@ -60,7 +63,7 @@
                 class="movie-poster"
               />
               <div class="poster-overlay">
-                <span class="badge">{{ movie.episode_count || '全' }}集</span>
+                <span class="badge">{{ movie.genres?.[0] || '剧情' }}</span>
               </div>
             </div>
             <div class="movie-info">
@@ -72,44 +75,68 @@
       </div>
     </section>
 
-    <!-- 底部区域 -->
-    <footer class="footer">
-      <div class="footer-content">
-        <div class="footer-section">
-          <h4 class="footer-title">关于我们</h4>
-          <p class="footer-text">专业的电影推荐平台</p>
-        </div>
-        <div class="footer-section">
-          <h4 class="footer-title">联系我们</h4>
-          <p class="footer-text">contact@movierecommender.com</p>
-        </div>
-        <div class="footer-section">
-          <h4 class="footer-title">版权信息</h4>
-          <p class="footer-text">© 2025 电影推荐系统</p>
-        </div>
-      </div>
-    </footer>
+   
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMoviesStore } from '@/store/movies'
 import { useImageUrl } from '@/composables/useImageUrl'
 import { ArrowRight } from '@element-plus/icons-vue'
 import { ElCarousel, ElCarouselItem } from 'element-plus'
+import api from '@/api/index'
 
 const router = useRouter()
 const moviesStore = useMoviesStore()
 const { getImageUrl } = useImageUrl()
 
 const hotMovies = ref([])
+const bannerMovies = ref([])
+const loading = ref(true)
 
-onMounted(async () => {
+const getFirstGenre = (genres) => {
+  if (!genres) return '剧情'
+  if (typeof genres === 'string') {
+    return genres.split('/')[0]
+  }
+  if (Array.isArray(genres)) {
+    return genres[0]
+  }
+  return '剧情'
+}
+
+const fetchData = async () => {
+  loading.value = true
+  try {
+    await Promise.all([
+      fetchBannerMovies(),
+      fetchHotMovies()
+    ])
+  } catch (error) {
+    console.error('加载数据失败:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchData)
+onActivated(fetchData)
+
+const fetchBannerMovies = async () => {
+  try {
+    const response = await api.get('/banners/active')
+    bannerMovies.value = response.data || []
+  } catch (error) {
+    console.error('获取轮播图失败:', error)
+  }
+}
+
+const fetchHotMovies = async () => {
   await moviesStore.fetchHotMovies(14)
   hotMovies.value = moviesStore.hotMovies.slice(0, 14)
-})
+}
 
 const goToMovieDetail = (movieId) => {
   router.push(`/movies/${movieId}`)
@@ -138,6 +165,33 @@ const goToMovies = () => {
   position: relative;
   height: 100%;
   overflow: hidden;
+}
+
+.carousel-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cinema-black);
+  z-index: 1;
+}
+
+.loading-spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid rgba(212, 175, 55, 0.3);
+  border-top: 4px solid #d4af37;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 .carousel-overlay {
@@ -172,8 +226,8 @@ const goToMovies = () => {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: var(--space-5xl) var(--space-4xl);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.95), transparent);
+  padding: 80px 60px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.7) 50%, transparent 100%);
   z-index: 3;
 }
 
@@ -182,51 +236,56 @@ const goToMovies = () => {
   margin-left: 80px;
 }
 
-.movie-info {
+/* 轮播图区域的电影信息 - 标题最大 */
+.carousel-caption .movie-info {
   color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.movie-tag {
+/* 类型标签 - 较小 */
+.carousel-caption .movie-tag {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-sm);
-  color: #e0e0e0;
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  margin-bottom: var(--space-lg);
+  gap: 12px;
+  color: #d4af37;
+  font-size: 18px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 3px;
+  margin-bottom: 0;
 }
 
-.tag-line {
-  width: 3px;
-  height: 28px;
-  background: var(--gold-muted);
+.carousel-caption .tag-line {
+  width: 4px;
+  height: 24px;
+  background: #d4af37;
   border-radius: 2px;
 }
 
-.movie-title {
+/* 电影标题 - 最大 */
+.carousel-caption .movie-title {
   font-family: var(--font-display);
-  font-size: var(--text-8xl);
-  font-weight: 1000;
-  margin: 0 0 var(--space-lg);
+  font-size: 50px !important;
+  font-weight: 800;
+  margin: 0;
   color: #ffffff;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.9);
-  line-height: 1.2;
-  letter-spacing: 1px;
-}
-
-.movie-description {
-  font-size: var(--text-lg);
-  color: #ffffff;
-  line-height: 1.6;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.9);
+  line-height: 1.1;
+  letter-spacing: 2px;
   max-width: 800px;
-  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: var(--radius-sm);
-  text-align: left;
 }
 
+/* 电影描述 - 中等 */
+.carousel-caption .movie-description {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.6;
+  max-width: 600px;
+  margin-top: 8px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
 /* ==================== 搜索栏 ==================== */
 .search-section {
   position: relative;

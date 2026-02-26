@@ -68,6 +68,12 @@ const routes = [
         component: () => import('@/views/admin/RatingsView.vue'),
         meta: { title: '评分与评论管理' }
       },
+      {
+        path: 'banners',
+        name: 'AdminBanners',
+        component: () => import('@/views/admin/BannersView.vue'),
+        meta: { title: '轮播图管理' }
+      },
     ]
   },
   {
