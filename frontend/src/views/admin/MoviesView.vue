@@ -253,6 +253,46 @@
           </div>
         </el-form-item>
 
+        <!-- 视频URL -->
+        <el-form-item label="视频播放链接">
+          <div class="video-urls-container">
+            <div v-for="(video, index) in movieForm.video_urls" :key="index" class="video-url-item">
+              <el-select
+                v-model="movieForm.video_urls[index].platform"
+                placeholder="选择平台"
+                class="platform-select"
+              >
+                <el-option label="腾讯视频" value="tencent" />
+                <el-option label="爱奇艺" value="iqiyi" />
+                <el-option label="芒果TV" value="mangotv" />
+                <el-option label="优酷视频" value="youku" />
+              </el-select>
+              <el-input
+                v-model="movieForm.video_urls[index].url"
+                placeholder="请输入视频URL"
+                class="url-input"
+              />
+              <el-button
+                type="danger"
+                size="small"
+                @click="removeVideoUrl(index)"
+                class="remove-btn"
+              >
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+            <el-button
+              type="primary"
+              size="small"
+              @click="addVideoUrl"
+              class="add-btn"
+            >
+              <el-icon><Plus /></el-icon>
+              添加视频链接
+            </el-button>
+          </div>
+        </el-form-item>
+
         <!-- 提示信息 -->
         <el-alert
           v-if="!editingMovie && !tempMovieId"
@@ -310,7 +350,8 @@ const movieForm = ref({
   release_year: new Date().getFullYear(),
   genres: [],
   poster_image: '',
-  banner_image: ''
+  banner_image: '',
+  video_urls: []
 })
 
 // 上传配置
@@ -335,7 +376,6 @@ const getImageUrl = (url) => {
   if (!url) return ''
   if (url.startsWith('http')) return url
   const fullUrl = `http://localhost:8000${url}`
-  console.log('Image URL:', fullUrl) // 调试日志
   return fullUrl
 }
 
@@ -401,8 +441,21 @@ const handleEdit = (movie) => {
     release_year: movie.release_year || new Date().getFullYear(),
     genres: movie.genres || [],
     poster_image: movie.poster_image || '',
-    banner_image: movie.banner_image || ''
+    banner_image: movie.banner_image || '',
+    video_urls: movie.video_urls || []
   }
+  // 确保平台名称正确
+  movieForm.value.video_urls.forEach(video => {
+    if (video.platform && !video.name) {
+      if (video.platform === 'tencent') {
+        video.name = '腾讯视频'
+      } else if (video.platform === 'iqiyi') {
+        video.name = '爱奇艺'
+      } else if (video.platform === 'mangotv') {
+        video.name = '芒果TV'
+      }
+    }
+  })
   showCreateDialog.value = true
 }
 
@@ -507,12 +560,47 @@ const removeBanner = () => {
   movieForm.value.banner_image = ''
 }
 
+// 添加视频URL
+const addVideoUrl = () => {
+  movieForm.value.video_urls.push({
+    platform: '',
+    name: '',
+    url: ''
+  })
+}
+
+// 移除视频URL
+const removeVideoUrl = (index) => {
+  movieForm.value.video_urls.splice(index, 1)
+}
+
 // 提交表单
 const handleSubmit = async () => {
   if (!movieForm.value.title_cn) {
     ElMessage.warning('请输入中文标题')
     return
   }
+
+  // 清理无效的视频URL（空平台或空URL）
+  const validVideoUrls = movieForm.value.video_urls.filter(video =>
+    video.platform && video.url
+  )
+
+  // 为每个视频URL设置正确的名称
+  const processedVideoUrls = validVideoUrls.map(video => {
+    let name = video.name
+    if (!name) {
+      if (video.platform === 'tencent') name = '腾讯视频'
+      else if (video.platform === 'iqiyi') name = '爱奇艺'
+      else if (video.platform === 'mangotv') name = '芒果TV'
+      else if (video.platform === 'youku') name = '优酷视频'
+    }
+    return {
+      platform: video.platform,
+      name: name,
+      url: video.url
+    }
+  })
 
   submitting.value = true
   try {
@@ -521,7 +609,8 @@ const handleSubmit = async () => {
       const data = {
         ...movieForm.value,
         poster_image: movieForm.value.poster_image || undefined,
-        banner_image: movieForm.value.banner_image || undefined
+        banner_image: movieForm.value.banner_image || undefined,
+        video_urls: processedVideoUrls
       }
       await adminApi.updateMovie(editingMovie.value.id, data)
       ElMessage.success('更新成功')
@@ -531,7 +620,8 @@ const handleSubmit = async () => {
       const data = {
         ...movieForm.value,
         poster_image: movieForm.value.poster_image || undefined,
-        banner_image: movieForm.value.banner_image || undefined
+        banner_image: movieForm.value.banner_image || undefined,
+        video_urls: processedVideoUrls
       }
       await adminApi.updateMovie(tempMovieId.value, data)
       ElMessage.success('保存成功')
@@ -545,7 +635,8 @@ const handleSubmit = async () => {
         actors: movieForm.value.actors,
         description: movieForm.value.description,
         release_year: movieForm.value.release_year,
-        genres: movieForm.value.genres
+        genres: movieForm.value.genres,
+        video_urls: processedVideoUrls
       }
 
       const response = await adminApi.createMovie(data)
@@ -581,7 +672,8 @@ const handleDialogClose = () => {
     release_year: new Date().getFullYear(),
     genres: [],
     poster_image: '',
-    banner_image: ''
+    banner_image: '',
+    video_urls: []
   }
 }
 
@@ -754,6 +846,56 @@ onMounted(() => {
   background: var(--cinema-charcoal);
   color: var(--text-muted);
   font-size: 12px;
+}
+
+/* 视频URL样式 */
+.video-urls-container {
+  width: 100%;
+}
+
+.video-url-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 10px;
+}
+
+.platform-select {
+  width: 120px;
+}
+
+.url-input {
+  flex: 1;
+  min-width: 300px;
+}
+
+.remove-btn {
+  flex-shrink: 0;
+}
+
+.add-btn {
+  margin-top: 10px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .video-url-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .platform-select {
+    width: 100%;
+  }
+
+  .url-input {
+    min-width: auto;
+  }
+
+  .remove-btn {
+    align-self: flex-end;
+  }
 }
 
 :deep(.el-upload) {

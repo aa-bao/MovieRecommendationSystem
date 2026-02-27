@@ -1,6 +1,6 @@
 import os
 from functools import lru_cache
-from typing import Optional
+from typing import Optional, List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 
@@ -53,13 +53,15 @@ class ModelConfig(BaseConfig):
     model_dir: str = Field(default="backend/app/models/ml", description="模型目录")
     svd_model_filename: str = Field(default="SVD_model_pytorch.pth", description="SVD 模型文件名")
     encoders_filename: str = Field(default="encoders.pkl", description="编码器文件名")
-    ncf_model_filename: str = Field(default="NCF_model_pytorch.pth", description="NCF 模型文件名")
+    ncf_model_filename: str = Field(default="NCF_model.pth", description="NCF 模型文件名")
     ncf_encoders_filename: str = Field(default="ncf_encoders.pkl", description="NCF 编码器文件名")
-    ncf_model_optimized_filename: str = Field(default="NCF_model_pytorch_optimized.pth", description="优化后的NCF模型文件名")
+    ncf_model_optimized_filename: str = Field(default="NCF_model_optimized.pth", description="优化后的NCF模型文件名")
     ncf_encoders_optimized_filename: str = Field(default="ncf_encoders_optimized.pkl", description="优化后的NCF编码器文件名")
     stacking_ensemble_filename: str = Field(default="stacking_ensemble_pre.pkl", description="Stacking集成模型文件名")
     feature_columns_filename: str = Field(default="feature_columns_enhanced.pkl", description="特征列配置文件名")
     xgboost_enhanced_filename: str = Field(default="xgboost_enhanced_pre.pkl", description="增强版XGBoost模型文件名")
+    lightgbm_enhanced_filename: str = Field(default="lightgbm_enhanced_pre.txt", description="增强版LightGBM模型文件名")
+    catboost_enhanced_filename: str = Field(default="catboost_enhanced_pre.cbm", description="增强版CatBoost模型文件名")
 
     @property
     def svd_model_path(self) -> str:
@@ -115,6 +117,18 @@ class ModelConfig(BaseConfig):
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.xgboost_enhanced_filename)
 
+    @property
+    def lightgbm_enhanced_path(self) -> str:
+        """获取增强版LightGBM模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.lightgbm_enhanced_filename)
+
+    @property
+    def catboost_enhanced_path(self) -> str:
+        """获取增强版CatBoost模型完整路径。"""
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "app", "models", "ml", "enhanced", self.catboost_enhanced_filename)
+
 
 class RecommendationConfig(BaseConfig):
     """推荐系统配置。"""
@@ -129,6 +143,23 @@ class RecommendationConfig(BaseConfig):
     max_recommendation_count: int = Field(
         default=50,
         description="最大推荐数量"
+    )
+    # 新增配置项
+    default_model: str = Field(
+        default="stacking",
+        description="默认推荐模型 (svd/stacking/xgboost/lightgbm/catboost)"
+    )
+    model_options: List[str] = Field(
+        default=["svd", "stacking", "xgboost", "lightgbm", "catboost"],
+        description="支持的模型列表"
+    )
+    recommendation_task_queue: str = Field(
+        default="recommendation_tasks",
+        description="推荐任务队列名称"
+    )
+    task_timeout: int = Field(
+        default=3600,
+        description="推荐任务超时时间（秒）"
     )
 
 
@@ -206,6 +237,14 @@ class Settings(BaseConfig):
     @property
     def xgboost_enhanced_path(self) -> str:
         return self.models.xgboost_enhanced_path
+
+    @property
+    def lightgbm_enhanced_path(self) -> str:
+        return self.models.lightgbm_enhanced_path
+
+    @property
+    def catboost_enhanced_path(self) -> str:
+        return self.models.catboost_enhanced_path
 
     @property
     def jwt_secret_key(self) -> str:

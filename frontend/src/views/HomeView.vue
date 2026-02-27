@@ -14,7 +14,7 @@
           class="main-carousel"
         >
           <el-carousel-item v-for="movie in bannerMovies" :key="movie.id">
-            <div class="carousel-item">
+            <div class="carousel-item" @click="goToMovieDetail(movie.movie_id)">
               <img
                 :src="getImageUrl(movie.banner_image || movie.poster_image)"
                 :alt="movie.title_cn || movie.title_en"
@@ -208,6 +208,7 @@ const goToMovies = () => {
 .carousel-item {
   position: relative;
   height: 100%;
+  cursor: pointer;
 }
 
 .carousel-image {

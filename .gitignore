@@ -103,3 +103,6 @@ backend/app/models/ml/
 *.txt
 *.pth
 *.pt
+
+AGENT_TEAMS.md
+EXAMPLE_USAGE.md

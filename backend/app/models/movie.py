@@ -29,18 +29,6 @@ class Movie(Base):
         comment="轮播图/横幅图（扁长型）- 用于首页轮播"
     )
 
-    # 轮播图配置字段
-    is_banner: Mapped[bool] = mapped_column(
-        default=False,
-        nullable=False,
-        comment="是否为轮播图"
-    )
-    banner_order: Mapped[int] = mapped_column(
-        default=0,
-        nullable=False,
-        comment="轮播图排序顺序，数字越小越靠前"
-    )
-
     director: Mapped[str | None] = mapped_column(String(255), nullable=True)
     writer: Mapped[str | None] = mapped_column(String(500), nullable=True, comment="编剧")
     actors: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -51,6 +39,7 @@ class Movie(Base):
     duration: Mapped[int | None] = mapped_column(Integer, nullable=True, comment="片长（分钟）")
     rating: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="评分数据（JSON格式）")
     genres: Mapped[str | None] = mapped_column(String(255), nullable=True, comment="电影类型（如：剧情/动画/奇幻）")
+    video_urls: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True, comment="视频播放链接（JSON格式，数组）")
 
     # 关系
     ratings: Mapped[list["Rating"]] = relationship(

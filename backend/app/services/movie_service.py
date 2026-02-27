@@ -5,7 +5,7 @@
 """
 from typing import List, Optional, Dict, Any
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import movie_crud
@@ -52,6 +52,21 @@ class MovieService:
                     Movie.title_en.like(search_pattern),
                     Movie.director.like(search_pattern),
                     Movie.actors.like(search_pattern)
+                )
+            )
+            # 根据匹配度排序：标题完全匹配 > 标题前缀匹配 > 其他匹配
+            stmt = stmt.order_by(
+                # 标题完全匹配
+                case(
+                    (Movie.title_cn == search, 0),
+                    (Movie.title_cn.like(f"{search}%"), 1),
+                    (Movie.title_cn.like(search_pattern), 2),
+                    (Movie.title_en == search, 3),
+                    (Movie.title_en.like(f"{search}%"), 4),
+                    (Movie.title_en.like(search_pattern), 5),
+                    (Movie.director.like(search_pattern), 6),
+                    (Movie.actors.like(search_pattern), 7),
+                    else_=8
                 )
             )
 
@@ -101,7 +116,6 @@ class MovieService:
                 "title_cn": movie.title_cn,
                 "title_en": movie.title_en,
                 "poster_image": movie.poster_image,
-                "banner_image": movie.banner_image,
                 "director": movie.director,
                 "writer": movie.writer,
                 "actors": movie.actors,
@@ -111,7 +125,8 @@ class MovieService:
                 "language": movie.language,
                 "duration": movie.duration,
                 "rating": movie.rating,
-                "genres": movie.genres  # 使用 genres 字段代替 categories
+                "genres": movie.genres,  # 使用 genres 字段代替 categories
+                "video_urls": movie.video_urls
             })
 
         total_pages = (total + page_size - 1) // page_size if total > 0 else 0
@@ -162,7 +177,8 @@ class MovieService:
             "language": movie.language,
             "duration": movie.duration,
             "rating": movie.rating,
-            "genres": movie.genres
+            "genres": movie.genres,
+            "video_urls": movie.video_urls
         }
 
     async def get_hot_movies(
@@ -190,7 +206,6 @@ class MovieService:
                 "title_cn": movie.title_cn,
                 "title_en": movie.title_en,
                 "poster_image": movie.poster_image,
-                "banner_image": movie.banner_image,
                 "director": movie.director,
                 "writer": movie.writer,
                 "actors": movie.actors,
@@ -200,7 +215,8 @@ class MovieService:
                 "language": movie.language,
                 "duration": movie.duration,
                 "rating": movie.rating,
-                "genres": movie.genres
+                "genres": movie.genres,
+                "video_urls": movie.video_urls
             })
 
         return items

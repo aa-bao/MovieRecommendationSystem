@@ -1,0 +1,39 @@
+# Movie Recommendation System - Agent Teams 配置
+
+# 项目管理团队
+project-management:
+  - name: project-manager
+    description: 项目经理 - 负责需求分析、任务分配和协调
+
+# 开发团队
+development:
+  - name: frontend-engineer
+    description: 前端工程师 - Vue 3 + Element Plus 专家
+  - name: backend-engineer
+    description: 后端工程师 - Python + 推荐引擎专家
+
+# 完整团队（所有角色）
+full-team:
+  - name: project-manager
+    description: 项目经理 - 负责需求分析、任务分配和协调
+  - name: frontend-engineer
+    description: 前端工程师 - Vue 3 + Element Plus 专家
+  - name: backend-engineer
+    description: 后端工程师 - Python + 推荐引擎专家
+
+# 常用场景配置
+quick-fix:
+  - name: project-manager
+    description: 项目经理 - 快速评估问题
+  - name: frontend-engineer
+    description: 前端工程师 - 修复前端问题
+  - name: backend-engineer
+    description: 后端工程师 - 修复后端问题
+
+feature-development:
+  - name: project-manager
+    description: 项目经理 - 规划和协调
+  - name: frontend-engineer
+    description: 前端工程师 - 实现 UI 和交互
+  - name: backend-engineer
+    description: 后端工程师 - 开发 API 和业务逻辑

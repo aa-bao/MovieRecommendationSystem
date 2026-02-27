@@ -34,7 +34,7 @@
         <el-table-column label="轮播图预览" width="200">
           <template #default="{ row }">
             <img
-              :src="getImageUrl(row.banner_image || row.poster_image)"
+              :src="getImageUrl(row.banner_image)"
               :alt="row.title_cn"
               @error="handleImageError"
               class="banner-preview"
@@ -69,7 +69,7 @@
         <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-switch
-              v-model="row.is_banner"
+              v-model="row.is_active"
               @change="handleStatusChange(row)"
             />
           </template>
@@ -149,7 +149,7 @@
 
         <el-form-item label="状态">
           <el-switch
-            v-model="form.is_banner"
+            v-model="form.is_active"
             active-text="启用"
             inactive-text="禁用"
           />
@@ -195,7 +195,7 @@ const formRef = ref(null)
 const form = reactive({
   movie_id: null,
   banner_order: 0,
-  is_banner: true
+  is_active: true
 })
 
 const formRules = {
@@ -207,7 +207,7 @@ const movieOptions = ref([])
 const movieSearchLoading = ref(false)
 
 const searchMovies = async (query) => {
-  if (query.length < 2) return
+  if (!query || query.trim().length === 0) return
   movieSearchLoading.value = true
   try {
     const response = await api.get('/movies/', { params: { search: query, page_size: 10 } })
@@ -265,7 +265,7 @@ const handleAdd = () => {
   editingBanner.value = null
   form.movie_id = null
   form.banner_order = 0
-  form.is_banner = true
+  form.is_active = true
   movieOptions.value = []
   dialogVisible.value = true
 }
@@ -273,12 +273,18 @@ const handleAdd = () => {
 // 编辑轮播图
 const handleEdit = (row) => {
   editingBanner.value = row
-  form.movie_id = row.id
+  form.movie_id = row.movie_id
   form.banner_order = row.banner_order
-  form.is_banner = row.is_banner
-  if (row.id) {
-    movieOptions.value = [row]
-  }
+  form.is_active = row.is_active
+  // 设置电影选项
+  movieOptions.value = [{
+    id: row.movie_id,
+    title_cn: row.title_cn,
+    title_en: row.title_en,
+    poster_image: row.poster_image,
+    release_year: row.release_year,
+    director: row.director
+  }]
   dialogVisible.value = true
 }
 
@@ -295,19 +301,16 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     const data = {
+      movie_id: form.movie_id,
       banner_order: form.banner_order,
-      is_active: form.is_banner
+      is_active: form.is_active
     }
 
     if (editingBanner.value) {
-      await api.put(`/banners/${form.movie_id}/update-banner`, {
-        params: data
-      })
+      await api.put(`/banners/${editingBanner.value.id}`, data)
       ElMessage.success('轮播图更新成功')
     } else {
-      await api.post(`/banners/${form.movie_id}/set-banner`, {
-        params: { banner_order: form.banner_order }
-      })
+      await api.post('/banners/', data)
       ElMessage.success('轮播图创建成功')
     }
     dialogVisible.value = false
@@ -339,13 +342,14 @@ const handleDelete = async (row) => {
         type: 'warning'
       }
     )
-    await api.delete(`/banners/${row.id}/remove-banner`)
+    await api.delete(`/banners/${row.id}`)
     ElMessage.success('删除成功')
     fetchBanners()
   } catch (error) {
     if (error !== 'cancel') {
       console.error('删除轮播图失败:', error)
-      ElMessage.error('删除失败')
+      const errorMsg = error.response?.data?.detail || error.response?.data?.message || '删除失败'
+      ElMessage.error(errorMsg)
     }
   }
 }
@@ -353,22 +357,22 @@ const handleDelete = async (row) => {
 // 状态切换
 const handleStatusChange = async (row) => {
   try {
-    await api.put(`/banners/${row.id}/update-banner`, {
-      params: { banner_order: row.banner_order, is_active: row.is_banner }
+    await api.put(`/banners/${row.id}`, {
+      is_active: row.is_active
     })
-    ElMessage.success(row.is_banner ? '已启用' : '已禁用')
+    ElMessage.success(row.is_active ? '已启用' : '已禁用')
   } catch (error) {
     console.error('更新状态失败:', error)
     ElMessage.error('更新状态失败')
-    row.is_banner = !row.is_banner
+    row.is_active = !row.is_active
   }
 }
 
 // 排序变更
 const handleSortChange = async (row) => {
   try {
-    await api.put(`/banners/${row.id}/update-banner`, {
-      params: { banner_order: row.banner_order, is_active: row.is_banner }
+    await api.put(`/banners/${row.id}`, {
+      banner_order: row.banner_order
     })
     ElMessage.success('排序更新成功')
     fetchBanners()

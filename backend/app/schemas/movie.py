@@ -23,6 +23,7 @@ class MovieResponse(BaseModel):
     duration: Optional[int] = Field(None, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     genres: Optional[List[str]] = Field(None, description="电影类型（如：['剧情', '动画', '奇幻']）")
+    video_urls: Optional[List[dict]] = Field(None, description="视频播放链接（JSON格式），结构：[{platform: 'tencent', name: '腾讯视频', url: '...'}, ...]")
 
     @field_validator("genres", mode="before")
     def parse_genres(cls, v):
@@ -72,6 +73,7 @@ class MovieCreate(BaseModel):
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
+    video_urls: Optional[List[dict]] = Field(None, description="视频播放链接（JSON格式），结构：[{platform: 'tencent', name: '腾讯视频', url: '...'}, ...]")
 
 
 class MovieUpdate(BaseModel):
@@ -91,3 +93,4 @@ class MovieUpdate(BaseModel):
     duration: Optional[int] = Field(None, ge=0, description="片长（分钟）")
     rating: Optional[dict] = Field(None, description="评分数据（JSON格式）")
     genres: Optional[str] = Field(None, max_length=255, description="电影类型（如：剧情/动画/奇幻）")
+    video_urls: Optional[List[dict]] = Field(None, description="视频播放链接（JSON格式），结构：[{platform: 'tencent', name: '腾讯视频', url: '...'}, ...]")

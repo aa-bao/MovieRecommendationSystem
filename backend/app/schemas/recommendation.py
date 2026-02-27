@@ -26,3 +26,44 @@ class RecommendationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ModelStatus(BaseModel):
+    """模型状态信息。"""
+    model_file: bool = Field(..., description="模型文件是否存在")
+    encoder_file: bool = Field(..., description="编码器文件是否存在")
+    all_files_exist: bool = Field(..., description="所有文件是否完整")
+
+
+class ModelInfo(BaseModel):
+    """模型信息。"""
+    type: str = Field(..., description="模型类型")
+    name: str = Field(..., description="模型名称")
+    description: str = Field(..., description="模型描述")
+    version: str = Field(..., description="模型版本")
+    status: ModelStatus = Field(..., description="模型状态")
+    is_default: bool = Field(..., description="是否为默认模型")
+
+
+class TaskStatus(BaseModel):
+    """任务状态。"""
+    pending: str = "pending"
+    running: str = "running"
+    completed: str = "completed"
+    failed: str = "failed"
+
+
+class RecommendationTaskResponse(BaseModel):
+    """推荐任务响应。"""
+    task_id: str = Field(..., description="任务 ID")
+    model_type: str = Field(..., description="使用的模型类型")
+    status: str = Field(..., description="任务状态")
+    start_time: str = Field(..., description="任务开始时间")
+    end_time: str | None = Field(None, description="任务结束时间")
+    progress: int = Field(..., description="任务进度百分比")
+    total_users: int = Field(..., description="总用户数")
+    processed_users: int = Field(..., description="已处理用户数")
+    error_message: str | None = Field(None, description="错误信息")
+
+    class Config:
+        from_attributes = True

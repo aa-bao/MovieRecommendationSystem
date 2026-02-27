@@ -61,7 +61,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Expand, Fold,
   DataAnalysis, User, Film, Star, Picture,
-  HomeFilled
+  HomeFilled, Cpu
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/store/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -78,7 +78,8 @@ const menuItems = [
   { path: '/admin/users', label: '用户管理', icon: User },
   { path: '/admin/movies', label: '电影管理', icon: Film },
   { path: '/admin/ratings', label: '评分与评论管理', icon: Star },
-  { path: '/admin/banners', label: '轮播图管理', icon: Picture }
+  { path: '/admin/banners', label: '轮播图管理', icon: Picture },
+  { path: '/admin/recommendations', label: '推荐模型管理', icon: Cpu }
 ]
 
 // 当前面包屑

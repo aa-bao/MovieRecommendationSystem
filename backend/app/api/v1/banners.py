@@ -1,7 +1,7 @@
 """
 轮播图 API 路由（薄层）。
 
-基于 Movie 表的轮播图功能。
+单独的轮播图表，关联到电影表，使用电影的海报作为轮播图。
 """
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -9,16 +9,17 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db, get_current_admin
+from app.models.banner import Banner
 from app.models.movie import Movie
 from app.models.user import User
-from app.schemas.movie import MovieResponse, MovieUpdate
-from app.crud import movie_crud
+from app.schemas.banner import BannerCreate, BannerUpdate, BannerResponse, BannerListResponse
+from app.crud import banner_crud, movie_crud
 
 
 router = APIRouter()
 
 
-@router.get("/", response_model=dict)
+@router.get("/", response_model=BannerListResponse)
 async def get_banners_admin(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
@@ -27,45 +28,37 @@ async def get_banners_admin(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    管理员获取轮播图列表（显示所有电影，支持分页和筛选）。
+    管理员获取轮播图列表（支持分页和筛选）。
     """
-    stmt = select(Movie)
-    
-    if is_active is not None:
-        stmt = stmt.where(Movie.is_banner == is_active)
-    
-    # 获取总数
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total_result = await db.execute(count_stmt)
-    total = total_result.scalar()
-    
-    # 排序和分页：已设置为轮播图的按 banner_order 排序，其他的按 id 排序
-    stmt = stmt.order_by(
-        Movie.is_banner.desc(),
-        Movie.banner_order.asc(),
-        Movie.id.desc()
-    )
+    # 构建查询条件
     skip = (page - 1) * page_size
-    stmt = stmt.offset(skip).limit(page_size)
-    
-    # 执行查询
-    result = await db.execute(stmt)
-    movies = result.scalars().all()
-    
+
+    # 获取总数
+    total = await banner_crud.count(db, is_active=is_active)
+
+    # 获取轮播图列表（包含电影信息）
+    banners = await banner_crud.get_multi_with_movie_info(
+        db,
+        skip=skip,
+        limit=page_size,
+        is_active=is_active
+    )
+
+    # 构建响应数据
     items = []
-    for movie in movies:
+    for banner in banners:
         items.append({
-            "id": movie.id,
-            "title_cn": movie.title_cn,
-            "title_en": movie.title_en,
-            "poster_image": movie.poster_image,
-            "banner_image": movie.banner_image,
-            "is_banner": movie.is_banner,
-            "banner_order": movie.banner_order,
-            "release_year": movie.release_year,
-            "director": movie.director,
+            "id": banner.id,
+            "movie_id": banner.movie_id,
+            "title_cn": banner.movie.title_cn,
+            "title_en": banner.movie.title_en,
+            "banner_image": banner.movie.banner_image,
+            "release_year": banner.movie.release_year,
+            "director": banner.movie.director,
+            "is_active": banner.is_active,
+            "banner_order": banner.banner_order,
         })
-    
+
     return {
         "items": items,
         "total": total,
@@ -82,111 +75,136 @@ async def get_active_banners(
     """
     获取启用的轮播图列表（用于首页展示，无需管理员权限）。
     """
-    stmt = select(Movie).where(
-        Movie.is_banner == True,
-        Movie.banner_image.isnot(None)
-    ).order_by(Movie.banner_order.asc()).limit(limit)
-    
-    result = await db.execute(stmt)
-    movies = result.scalars().all()
-    
+    banners = await banner_crud.get_active_banners(db, limit=limit)
+
     items = []
-    for movie in movies:
+    for banner in banners:
         items.append({
-            "id": movie.id,
-            "title_cn": movie.title_cn,
-            "title_en": movie.title_en,
-            "poster_image": movie.poster_image,
-            "banner_image": movie.banner_image,
-            "description": movie.description,
-            "genres": movie.genres,
+            "id": banner.id,
+            "movie_id": banner.movie_id,
+            "title_cn": banner.movie.title_cn,
+            "title_en": banner.movie.title_en,
+            "banner_image": banner.movie.banner_image,
+            "description": banner.movie.description,
+            "genres": banner.movie.genres,
         })
-    
+
     return items
 
 
-@router.post("/{movie_id}/set-banner")
-async def set_movie_as_banner(
-    movie_id: int,
-    banner_order: int = Query(0, ge=0, description="轮播图排序"),
+@router.post("/")
+async def create_banner(
+    banner_in: BannerCreate,
     current_admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db)
 ):
     """
-    将电影设置为轮播图。
+    创建新的轮播图。
+
+    Args:
+        banner_in: 轮播图创建数据（包含电影ID、排序、状态）
+
+    Returns:
+        创建成功的消息和轮播图数据
     """
-    movie = await movie_crud.get(db, movie_id)
+    # 检查电影是否存在
+    movie = await movie_crud.get(db, banner_in.movie_id)
     if not movie:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="电影不存在"
         )
-    
-    # 更新轮播图配置
-    movie.is_banner = True
-    movie.banner_order = banner_order
-    
-    await db.commit()
-    await db.refresh(movie)
-    
-    return {"message": "已设置为轮播图", "data": {"id": movie.id, "banner_order": movie.banner_order}}
+
+    # 检查该电影是否已在轮播图中
+    existing_banner = await banner_crud.get_by_movie_id(db, movie_id=banner_in.movie_id)
+    if existing_banner:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="该电影已在轮播图中"
+        )
+
+    # 创建轮播图
+    banner = await banner_crud.create(db, obj_in=banner_in)
+
+    return {
+        "message": "轮播图创建成功",
+        "data": {
+            "id": banner.id,
+            "movie_id": banner.movie_id,
+            "is_active": banner.is_active,
+            "banner_order": banner.banner_order
+        }
+    }
 
 
-@router.put("/{movie_id}/update-banner")
-async def update_banner_config(
-    movie_id: int,
-    banner_order: int = Query(0, ge=0, description="轮播图排序"),
-    is_active: bool = Query(True, description="是否启用"),
+@router.put("/{banner_id}")
+async def update_banner(
+    banner_id: int,
+    banner_in: BannerUpdate,
     current_admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db)
 ):
     """
     更新轮播图配置。
+
+    Args:
+        banner_id: 轮播图ID
+        banner_in: 轮播图更新数据
+
+    Returns:
+        更新成功的消息和轮播图数据
     """
-    movie = await movie_crud.get(db, movie_id)
-    if not movie:
+    banner = await banner_crud.get(db, banner_id)
+    if not banner:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="电影不存在"
+            detail="轮播图不存在"
         )
-    
-    # 更新配置
-    movie.is_banner = is_active
-    movie.banner_order = banner_order
-    
-    await db.commit()
-    await db.refresh(movie)
-    
-    return {"message": "轮播图配置更新成功", "data": {"id": movie.id, "is_banner": movie.is_banner, "banner_order": movie.banner_order}}
+
+    # 更新轮播图
+    updated_banner = await banner_crud.update(db, db_obj=banner, obj_in=banner_in)
+
+    return {
+        "message": "轮播图更新成功",
+        "data": {
+            "id": updated_banner.id,
+            "movie_id": updated_banner.movie_id,
+            "is_active": updated_banner.is_active,
+            "banner_order": updated_banner.banner_order
+        }
+    }
 
 
-@router.delete("/{movie_id}/remove-banner")
-async def remove_movie_from_banner(
-    movie_id: int,
+@router.delete("/{banner_id}")
+async def delete_banner(
+    banner_id: int,
     current_admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db)
 ):
     """
-    将电影从轮播图中移除。
+    删除轮播图。
+
+    Args:
+        banner_id: 轮播图ID
+
+    Returns:
+        删除成功的消息
     """
-    movie = await movie_crud.get(db, movie_id)
-    if not movie:
+    banner = await banner_crud.get(db, banner_id)
+    if not banner:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="电影不存在"
+            detail="轮播图不存在"
         )
-    
-    movie.is_banner = False
-    movie.banner_order = 0
-    
-    await db.commit()
-    
-    return {"message": "已从轮播图中移除"}
+
+    await banner_crud.delete(db, id=banner_id)
+
+    return {"message": "轮播图删除成功"}
 
 
 @router.post("/reorder")
 async def reorder_banners_admin(
-    movie_ids: list[int],
+    banner_ids: list[int],
     current_admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db)
 ):
@@ -194,15 +212,10 @@ async def reorder_banners_admin(
     批量更新轮播图排序。
 
     Args:
-        movie_ids: 按新顺序排列的电影ID列表
+        banner_ids: 按新顺序排列的轮播图ID列表
     """
     try:
-        for idx, movie_id in enumerate(movie_ids):
-            movie = await movie_crud.get(db, movie_id)
-            if movie:
-                movie.banner_order = idx
-        
-        await db.commit()
+        await banner_crud.reorder_banners(db, banner_ids=banner_ids)
         return {"message": "轮播图排序更新成功"}
     except Exception as e:
         raise HTTPException(

@@ -17,30 +17,34 @@ scheduler = AsyncIOScheduler()
 async def lifespan(app: FastAPI):
     """应用程序生命周期管理器。"""
     # 启动时预加载推荐模型
+    models_loaded = []
     try:
         from app.core.recommendation import recommendation_engine
         await recommendation_engine.initialize()
-        print("SVD 模型加载成功")
+        models_loaded.append("SVD")
     except FileNotFoundError as e:
-        print(f"警告: 模型文件未找到: {e}")
+        print(f"警告: SVD模型文件未找到: {e}")
     except Exception as e:
-        print(f"警告: SVD 模型加载失败: {e}")
+        print(f"警告: SVD模型加载失败: {e}")
 
-    # 预加载Stacking集成模型
     try:
         from app.core.recommendation import stacking_recommendation_engine
         await stacking_recommendation_engine.initialize()
-        print("Stacking集成模型加载成功")
+        models_loaded.append("Stacking集成")
     except FileNotFoundError as e:
         print(f"警告: Stacking模型文件未找到: {e}")
     except Exception as e:
         print(f"警告: Stacking模型加载失败: {e}")
 
+    # 输出总的加载结果
+    if models_loaded:
+        print(f"所有模型加载完成")
+
     # 启动定时任务调度器
     try:
         scheduler.add_job(train_model, CronTrigger(hour=0, minute=0), id="train_model_daily")
         scheduler.start()
-        print("定时任务调度器已启动: 每日 00:00 自动训练模型")
+        print("定时任务已启动: 每日 00:00 训练模型")
     except Exception as e:
         print(f"定时任务调度器启动失败: {e}")
 
@@ -66,7 +70,7 @@ app = FastAPI(
 from fastapi.responses import JSONResponse
 
 @app.exception_handler(Exception)
-async def global_exception_handler(exc: Exception):
+async def global_exception_handler(request, exc: Exception):
     """全局异常处理"""
     import traceback
     error_stack = traceback.format_exc()
@@ -117,7 +121,8 @@ from app.api.v1 import (
     user_behavior as v1_user_behavior,
     admin as v1_admin,
     comment_likes as v1_comment_likes,
-    banners as v1_banners
+    banners as v1_banners,
+    recommendation_admin as v1_recommendation_admin
 )
 
 # API v1 路由（ 薄层 + 服务层 + CRUD 层）
@@ -130,6 +135,7 @@ app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["�
 app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
 app.include_router(v1_comment_likes.router, prefix="/api/v1/comment-likes", tags=["评论点赞 v1"])
 app.include_router(v1_banners.router, prefix="/api/v1/banners", tags=["轮播图 v1"])
+app.include_router(v1_recommendation_admin.router, prefix="/api/v1/admin/recommendations", tags=["推荐管理 v1"])
 
 # 其他路由
 app.include_router(uploads.router, prefix="/api/uploads", tags=["文件上传"])

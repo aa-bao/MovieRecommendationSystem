@@ -74,6 +74,12 @@ const routes = [
         component: () => import('@/views/admin/BannersView.vue'),
         meta: { title: '轮播图管理' }
       },
+      {
+        path: 'recommendations',
+        name: 'AdminRecommendations',
+        component: () => import('@/views/admin/RecommendationModelsView.vue'),
+        meta: { title: '推荐模型管理' }
+      },
     ]
   },
   {

@@ -6,9 +6,11 @@ CRUD 层（数据访问层）
 from app.crud.rating_crud import rating_crud
 from app.crud.movie_crud import movie_crud
 from app.crud.user_crud import user_crud
+from app.crud.banner_crud import banner_crud
 
 __all__ = [
     "rating_crud",
     "movie_crud",
     "user_crud",
+    "banner_crud",
 ]

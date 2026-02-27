@@ -155,32 +155,21 @@
           </el-button>
           <div class="video-links">
             <el-button
-              v-if="movie.tencent_video_url"
-              type="info"
+              v-for="video in videoUrls"
+              :key="video.platform"
+              :type="getPlatformType(video.platform)"
               size="large"
               class="video-link-btn"
-              @click="openVideoLink(movie.tencent_video_url)"
+              @click="openVideoLink(video.url)"
             >
-              腾讯视频
+              <span class="platform-icon">
+                <img :src="getPlatformIcon(video.platform)" :alt="getPlatformName(video.platform)" class="platform-svg-icon" />
+              </span>
+              {{ getPlatformName(video.platform) }}
             </el-button>
-            <el-button
-              v-if="movie.iqiyi_url"
-              type="warning"
-              size="large"
-              class="video-link-btn"
-              @click="openVideoLink(movie.iqiyi_url)"
-            >
-              爱奇艺
-            </el-button>
-            <el-button
-              v-if="movie.mango_url"
-              type="success"
-              size="large"
-              class="video-link-btn"
-              @click="openVideoLink(movie.mango_url)"
-            >
-              芒果TV
-            </el-button>
+            <span v-if="videoUrls.length === 0" class="no-video-link">
+              暂无播放链接
+            </span>
           </div>
           <div class="my-rating-inline">
             <span class="rating-label">评价：</span>
@@ -318,6 +307,21 @@ const userStore = useUserStore()
 const { getImageUrl } = useImageUrl()
 
 const movie = computed(() => moviesStore.currentMovie)
+
+// 计算属性：统一处理视频URL数据，确保platform和name一致
+const videoUrls = computed(() => {
+  const urls = []
+
+  // 处理新格式（video_urls字段）
+  if (movie.value?.video_urls && Array.isArray(movie.value.video_urls) && movie.value.video_urls.length > 0) {
+    return movie.value.video_urls.map(video => ({
+      ...video,
+      name: getPlatformName(video.platform)  // 强制使用平台类型对应的名称
+    }))
+  }
+
+  return urls
+})
 const userRating = ref(0)
 const isRated = ref(false)
 const isCollected = ref(false)
@@ -628,9 +632,50 @@ const handleFavorite = async () => {
   isFavorited.value = true
 }
 
+// 平台类型到Element Plus按钮类型的映射
+const platformTypes = {
+  tencent: 'info',    // 腾讯视频 - 蓝色
+  iqiyi: 'warning',   // 爱奇艺 - 橙色
+  mangotv: 'success', // 芒果TV - 绿色
+  youku: 'primary'    // 优酷视频 - 红色
+}
+
+// 平台名称映射
+const platformNames = {
+  tencent: '腾讯视频',
+  iqiyi: '爱奇艺',
+  mangotv: '芒果TV',
+  youku: '优酷视频'
+}
+
+// 平台图标路径映射
+const platformIcons = {
+  tencent: new URL('@/assets/icons/tenxun.svg', import.meta.url).href,
+  iqiyi: new URL('@/assets/icons/aiqiyi.svg', import.meta.url).href,
+  mangotv: new URL('@/assets/icons/mangguo.svg', import.meta.url).href,
+  youku: new URL('@/assets/icons/youku.svg', import.meta.url).href
+}
+
+// 获取平台按钮类型
+const getPlatformType = (platform) => {
+  return platformTypes[platform] || 'default'
+}
+
+// 获取平台显示名称
+const getPlatformName = (platform) => {
+  return platformNames[platform] || platform
+}
+
+// 获取平台图标路径
+const getPlatformIcon = (platform) => {
+  return platformIcons[platform] || ''
+}
+
+// 打开视频链接
 const openVideoLink = (url) => {
-  if (!url) return
-  window.open(url, '_blank')
+  if (url) {
+    window.open(url, '_blank')
+  }
 }
 
 </script>
@@ -873,17 +918,64 @@ const openVideoLink = (url) => {
   background: var(--cinema-gray);
   border-radius: var(--radius-lg);
   border: 1px solid var(--gold-dark);
+  flex-wrap: wrap; /* 允许元素换行 */
 }
 
 .video-links {
   display: flex;
   gap: var(--space-md);
   margin-left: auto;
+  flex-wrap: wrap;
 }
 
 .video-link-btn {
   font-size: var(--text-sm);
   padding: var(--space-sm) var(--space-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.platform-icon {
+  display: flex;
+  align-items: center;
+}
+
+.platform-svg-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.no-video-link {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  margin-left: auto;
+}
+
+.my-rating-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+  /* 添加响应式样式 */
+  width: 100%;
+  justify-content: center;
+  margin-top: var(--space-md);
+}
+
+/* 响应式处理 */
+@media (max-width: 768px) {
+  .video-links {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .video-link-btn {
+    flex: 1;
+    min-width: 100px;
+  }
 }
 
 .action-btn {

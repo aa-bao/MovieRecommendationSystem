@@ -176,22 +176,24 @@ class StackingEnsemble:
 
 class RecommendationEngine:
     """
-    基于 PyTorch 的推荐引擎。支持 MatrixFactorization、OptimizedNCF 和 Stacking 集成模型。
+    基于 PyTorch 的推荐引擎。支持 MatrixFactorization、OptimizedNCF、Stacking 集成模型和增强版 GBDT 模型。
     """
 
     def __init__(self, model_path: str, encoders_path: str, model_type: str = "matrix_factorization"):
         self.model_path = model_path
         self.encoders_path = encoders_path
-        self.model_type = model_type  # "matrix_factorization" 或 "ncf" 或 "ncf_optimized" 或 "stacking"
+        self.model_type = model_type  # "matrix_factorization" 或 "ncf" 或 "ncf_optimized" 或 "stacking" 或 "xgboost" 或 "lightgbm" 或 "catboost"
         self.model = None
         self.user_encoder = None
         self.movie_encoder = None
         self._loaded = False
         self.device = torch.device("cpu") # 推理通常在 CPU 上进行
 
-        # Stacking集成模型的特殊处理
+        # Stacking集成模型和增强版GBDT模型的特殊处理
         if model_type == "stacking":
             self.stacking_model = StackingEnsemble()
+        elif model_type in ["xgboost", "lightgbm", "catboost"]:
+            self.gbdt_model = None
 
     async def initialize(self) -> None:
         """从磁盘加载模型和编码器。"""
@@ -202,6 +204,9 @@ class RecommendationEngine:
         """重新加载模型。"""
         if self.model_type == "stacking":
             await self.reload_stacking_model()
+            return
+        elif self.model_type in ["xgboost", "lightgbm", "catboost"]:
+            await self.reload_gbdt_model()
             return
 
         if not os.path.exists(self.model_path) or not os.path.exists(self.encoders_path):
@@ -237,6 +242,33 @@ class RecommendationEngine:
 
             self._loaded = True
         except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._loaded = True
+
+    async def reload_gbdt_model(self) -> None:
+        """重新加载增强版GBDT模型（xgboost、lightgbm、catboost）。"""
+        try:
+            if not os.path.exists(self.model_path):
+                raise FileNotFoundError(f"模型文件未找到: {self.model_path}")
+
+            import joblib
+            if self.model_type == "xgboost":
+                # 加载XGBoost模型
+                self.gbdt_model = joblib.load(self.model_path)
+            elif self.model_type == "lightgbm":
+                # 加载LightGBM模型
+                import lightgbm as lgb
+                self.gbdt_model = lgb.Booster(model_file=self.model_path)
+            elif self.model_type == "catboost":
+                # 加载CatBoost模型
+                from catboost import CatBoostRegressor
+                self.gbdt_model = CatBoostRegressor()
+                self.gbdt_model.load_model(self.model_path)
+
+            self._loaded = True
+        except Exception as e:
+            print(f"{self.model_type}模型加载失败: {e}")
             import traceback
             traceback.print_exc()
             self._loaded = True
@@ -405,3 +437,103 @@ stacking_recommendation_engine = RecommendationEngine(
     encoders_path,  # stacking模型不需要单独的编码器，使用与SVD相同的
     model_type="stacking"
 )
+
+# 配置增强版XGBoost模型路径
+xgboost_recommendation_engine = RecommendationEngine(
+    settings.xgboost_enhanced_path,
+    encoders_path,
+    model_type="xgboost"
+)
+
+# 配置增强版LightGBM模型路径
+lightgbm_recommendation_engine = RecommendationEngine(
+    settings.lightgbm_enhanced_path,
+    encoders_path,
+    model_type="lightgbm"
+)
+
+# 配置增强版CatBoost模型路径
+catboost_recommendation_engine = RecommendationEngine(
+    settings.catboost_enhanced_path,
+    encoders_path,
+    model_type="catboost"
+)
+
+
+class ModelSelector:
+    """推荐模型选择器"""
+
+    @staticmethod
+    def get_engine(model_type: str = None):
+        """获取指定类型的推荐引擎实例"""
+        if model_type is None:
+            model_type = settings.recommendations.default_model
+
+        if model_type == "svd":
+            return recommendation_engine
+        elif model_type == "stacking":
+            return stacking_recommendation_engine
+        elif model_type == "xgboost":
+            return xgboost_recommendation_engine
+        elif model_type == "lightgbm":
+            return lightgbm_recommendation_engine
+        elif model_type == "catboost":
+            return catboost_recommendation_engine
+        else:
+            raise ValueError(f"不支持的模型类型: {model_type}")
+
+    @staticmethod
+    def get_model_info(model_type: str):
+        """获取模型信息"""
+        model_info = {
+            "svd": {
+                "name": "SVD矩阵分解模型",
+                "description": "传统协同过滤推荐算法，计算效率高，效果稳定",
+                "version": "v1.0",
+                "path": settings.svd_model_path,
+                "encoder_path": settings.encoders_path
+            },
+            "stacking": {
+                "name": "Stacking集成模型",
+                "description": "多种模型集成的推荐引擎，效果最佳",
+                "version": "v3.0",
+                "path": settings.stacking_ensemble_path,
+                "encoder_path": settings.encoders_path
+            },
+            "xgboost": {
+                "name": "增强版XGBoost模型",
+                "description": "基于梯度提升树的推荐算法，具有强大的特征学习能力",
+                "version": "v2.0",
+                "path": settings.xgboost_enhanced_path,
+                "encoder_path": settings.encoders_path
+            },
+            "lightgbm": {
+                "name": "增强版LightGBM模型",
+                "description": "高效的梯度提升树算法，内存占用小，训练速度快",
+                "version": "v2.0",
+                "path": settings.lightgbm_enhanced_path,
+                "encoder_path": settings.encoders_path
+            },
+            "catboost": {
+                "name": "增强版CatBoost模型",
+                "description": "具有自动处理类别特征能力的梯度提升树算法",
+                "version": "v2.0",
+                "path": settings.catboost_enhanced_path,
+                "encoder_path": settings.encoders_path
+            }
+        }
+
+        return model_info.get(model_type, {})
+
+    @staticmethod
+    def validate_model_file(model_type: str) -> dict:
+        """验证模型文件是否存在"""
+        info = ModelSelector.get_model_info(model_type)
+        path_exists = os.path.exists(info["path"]) if "path" in info else False
+        encoder_exists = os.path.exists(info["encoder_path"]) if "encoder_path" in info else False
+
+        return {
+            "model_file": path_exists,
+            "encoder_file": encoder_exists,
+            "all_files_exist": path_exists and encoder_exists
+        }

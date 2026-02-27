@@ -153,6 +153,8 @@ async def get_movies_admin(
     """
     管理员获取电影列表。
     """
+    from app.models.user_history import UserHistory
+
     # 构建查询条件
     stmt = select(Movie)
 
@@ -176,9 +178,17 @@ async def get_movies_admin(
     result = await db.execute(stmt)
     movies = result.scalars().all()
 
-    # 转换为响应格式
+    # 转换为响应格式，并计算每个电影的观看人数
     items = []
     for movie in movies:
+        # 统计观看人数：统计 UserHistory 表中 behavior_type = 'watch' 的记录数
+        watch_count_stmt = select(func.count()).where(
+            UserHistory.movie_id == movie.id,
+            UserHistory.behavior_type == 'watch'
+        )
+        watch_count_result = await db.execute(watch_count_stmt)
+        watch_count = watch_count_result.scalar() or 0
+
         items.append({
             "id": movie.id,
             "title_cn": movie.title_cn,
@@ -190,7 +200,9 @@ async def get_movies_admin(
             "poster_image": movie.poster_image,
             "banner_image": movie.banner_image,
             "rating": movie.rating,
-            "genres": movie.genres
+            "genres": movie.genres,
+            "video_urls": movie.video_urls,
+            "watch_count": watch_count
         })
 
     return {
