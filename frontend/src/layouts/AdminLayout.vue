@@ -248,8 +248,161 @@ const handleUserAction = async (command) => {
 /* ==================== 内容区 ==================== */
 .admin-content {
   flex: 1;
-  padding: var(--space-2xl);
+  padding: 10px 12px 12px;
   overflow-y: auto;
+}
+
+/* ==================== Admin Global Polish ==================== */
+.admin-content :deep(.users-view),
+.admin-content :deep(.movies-view),
+.admin-content :deep(.ratings-view),
+.admin-content :deep(.banners-view),
+.admin-content :deep(.recommendation-models-view) {
+  margin: 0 auto;
+  padding: 0 !important;
+}
+
+.admin-content :deep(.page-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: 10px !important;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(148deg, rgba(31, 31, 31, 0.84), rgba(17, 20, 28, 0.76));
+}
+
+.admin-content :deep(.page-title) {
+  margin: 0;
+  color: var(--text-gold);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.admin-content :deep(.page-subtitle) {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+}
+
+.admin-content :deep(.search-card),
+.admin-content :deep(.filter-card),
+.admin-content :deep(.table-card),
+.admin-content :deep(.model-selection-card),
+.admin-content :deep(.task-control-card),
+.admin-content :deep(.task-history-card),
+.admin-content :deep(.chart-card) {
+  border: 1px solid var(--cinema-silver);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, rgba(31, 31, 31, 0.88), rgba(20, 20, 20, 0.82));
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.admin-content :deep(.search-card),
+.admin-content :deep(.filter-card),
+.admin-content :deep(.table-card),
+.admin-content :deep(.model-selection-card),
+.admin-content :deep(.task-section),
+.admin-content :deep(.chart-card) {
+  margin-bottom: 10px !important;
+}
+
+.admin-content :deep(.search-card .el-card__body) {
+  padding: 12px 14px;
+}
+
+.admin-content :deep(.filter-card .el-card__body) {
+  padding: 12px 14px;
+}
+
+.admin-content :deep(.table-card .el-card__body) {
+  padding: 10px 12px;
+}
+
+.admin-content :deep(.search-card .el-form),
+.admin-content :deep(.filter-card .el-form) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.admin-content :deep(.search-card .el-form-item),
+.admin-content :deep(.filter-card .el-form-item) {
+  margin-bottom: 0;
+}
+
+.admin-content :deep(.el-table) {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(255, 255, 255, 0.03);
+  --el-table-border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.admin-content :deep(.el-table th.el-table__cell) {
+  color: var(--text-secondary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.admin-content :deep(.el-table td.el-table__cell) {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.admin-content :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-content :deep(.el-table__body tr:hover > td.el-table__cell) {
+  background: rgba(212, 175, 55, 0.06);
+}
+
+.admin-content :deep(.action-buttons) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-content :deep(.pagination-container) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-content :deep(.el-dialog) {
+  border: 1px solid var(--cinema-silver);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, rgba(31, 31, 31, 0.96), rgba(20, 20, 20, 0.9));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36);
+}
+
+.admin-content :deep(.el-dialog__header) {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-right: 0;
+  padding: 16px 18px;
+}
+
+.admin-content :deep(.el-dialog__title) {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.admin-content :deep(.el-dialog__body) {
+  padding: 16px 18px;
+}
+
+.admin-content :deep(.el-dialog__footer) {
+  padding: 12px 18px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 /* ==================== 过渡动画 ==================== */
@@ -279,7 +432,12 @@ const handleUserAction = async (command) => {
   }
 
   .admin-content {
-    padding: var(--space-lg);
+    padding: 8px 8px 10px;
+  }
+
+  .admin-content :deep(.page-header) {
+    padding: 10px 12px;
+    margin-bottom: 8px !important;
   }
 }
 </style>

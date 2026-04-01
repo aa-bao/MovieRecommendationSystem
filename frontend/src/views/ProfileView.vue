@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="cinema-profile">
     <!-- 顶部区域 -->
     <div class="hero-section">
@@ -97,12 +97,10 @@
                           <div class="rating-display">
                             <el-rate v-model="rating.rating" disabled :colors="['#99A9BF', '#F7BA2A', '#FF9900']"
                               size="small" />
-                            <span class="score-text">{{ rating.rating }}</span>
+                            <span class="score-text">{{ Number(rating.rating).toFixed(1) }}</span>
                           </div>
                           <p class="short-comment" v-if="rating.comment">"{{ rating.comment }}"</p>
-                        </div>
-                        <div class="action-btns">
-                          <el-button circle size="small" icon="Star" plain></el-button>
+                          <p class="short-comment muted" v-else>暂无短评</p>
                         </div>
                       </div>
                     </div>
@@ -219,70 +217,67 @@
           <!-- Tab 5: 个人设置 -->
           <el-tab-pane label="个人设置" name="settings">
             <div class="tab-panel settings-panel">
-              <div class="settings-grid">
-                <!-- 头像设置 -->
-                <el-card class="setting-card avatar-card" shadow="hover">
-                  <template #header>
+              <div class="settings-unified-card-wrap">
+                <div class="settings-flow">
+                  <div class="settings-section">
                     <div class="card-header-row">
                       <span><el-icon><User /></el-icon> 头像设置</span>
                     </div>
-                  </template>
-                  <div class="avatar-upload-section">
-                    <div class="current-avatar" @click="triggerAvatarUpload">
-                      <el-avatar :size="100" :src="getImageUrl(authStore.user?.avatar)" class="upload-avatar-preview">
-                        {{ authStore.user?.username?.charAt(0).toUpperCase() }}
-                      </el-avatar>
-                      <div class="avatar-overlay">
-                        <el-icon><Camera /></el-icon>
-                        <span>点击更换</span>
+                    <div class="avatar-upload-section">
+                      <div class="current-avatar" @click="triggerAvatarUpload">
+                        <el-avatar :size="100" :src="getImageUrl(authStore.user?.avatar)" class="upload-avatar-preview">
+                          {{ authStore.user?.username?.charAt(0).toUpperCase() }}
+                        </el-avatar>
+                        <div class="avatar-overlay">
+                          <el-icon><Camera /></el-icon>
+                          <span>点击更换</span>
+                        </div>
+                      </div>
+                      <input
+                        ref="avatarInputRef"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        style="display: none"
+                        @change="handleAvatarChange"
+                      />
+                      <div class="avatar-tips">
+                        <p>支持 JPG、PNG、WebP 格式</p>
+                        <p>文件大小不超过 2MB</p>
                       </div>
                     </div>
-                    <input
-                      ref="avatarInputRef"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      style="display: none"
-                      @change="handleAvatarChange"
-                    />
-                    <div class="avatar-tips">
-                      <p>支持 JPG、PNG、WebP 格式</p>
-                      <p>文件大小不超过 2MB</p>
-                    </div>
                   </div>
-                </el-card>
 
-                <!-- 基础设置 -->
-                <el-card class="setting-card" shadow="hover">
-                  <template #header>
+                  <div class="settings-divider"></div>
+
+                  <div class="settings-section">
                     <div class="card-header-row">
                       <span><el-icon><EditPen /></el-icon> 账户信息</span>
                     </div>
-                  </template>
-                  <el-form :model="settingsForm" label-position="top">
-                    <el-form-item label="昵称">
-                      <el-input v-model="settingsForm.username" placeholder="修改昵称" />
-                    </el-form-item>
-                    <el-button type="primary" class="w-100" @click="saveSettings" :loading="loading">保存更改</el-button>
-                  </el-form>
-                </el-card>
+                    <el-form :model="settingsForm" label-position="top">
+                      <el-form-item label="昵称">
+                        <el-input v-model="settingsForm.username" placeholder="修改昵称" />
+                      </el-form-item>
+                      <el-button type="primary" class="w-100" @click="saveSettings" :loading="loading">保存更改</el-button>
+                    </el-form>
+                  </div>
 
-                <!-- 安全设置 -->
-                <el-card class="setting-card" shadow="hover">
-                  <template #header>
+                  <div class="settings-divider"></div>
+
+                  <div class="settings-section">
                     <div class="card-header-row">
                       <span><el-icon><Lock /></el-icon> 安全中心</span>
                     </div>
-                  </template>
-                  <div class="security-list">
-                    <div class="sec-item">
-                      <div class="sec-info">
-                        <div class="sec-title">登录密码</div>
-                        <div class="sec-desc">定期修改密码有助于保护账户安全</div>
+                    <div class="security-list">
+                      <div class="sec-item">
+                        <div class="sec-info">
+                          <div class="sec-title">登录密码</div>
+                          <div class="sec-desc">定期修改密码有助于保护账户安全</div>
+                        </div>
+                        <el-button text type="primary" @click="showPasswordModal = true">修改</el-button>
                       </div>
-                      <el-button text type="primary" @click="showPasswordModal = true">修改</el-button>
                     </div>
                   </div>
-                </el-card>
+                </div>
               </div>
             </div>
           </el-tab-pane>
@@ -362,6 +357,20 @@ const userStore = useUserStore()
 const activeTab = ref('ratings')
 const loading = ref(false)
 const showPasswordModal = ref(false)
+
+const tabKeyMap = {
+  watchlist: 'collects',
+  favorites: 'favorites',
+  watched: 'watches',
+  history: 'histories'
+}
+
+const behaviorTypeMap = {
+  watchlist: 'collect',
+  favorites: 'favorite',
+  watched: 'watch',
+  history: 'browse'
+}
 
 // 计算属性：获取过滤后的电影数据
 const filteredMovies = (tabKey) => {
@@ -519,9 +528,23 @@ const saveSettings = async () => {
 // 处理删除操作
 const handleRemove = async (movieId) => {
   try {
-    await userStore.cancelBehavior(movieId, activeTab.value)
-    userStore.removeFromTab(activeTab.value, movieId)
-    ElMessage.warning('已移除')
+    const currentTabKey = tabKeyMap[activeTab.value]
+    if (!currentTabKey) {
+      ElMessage.error('当前标签页不支持删除操作')
+      return
+    }
+
+    const currentList = userStore.tabsData[currentTabKey] || []
+    const currentItem = currentList.find(item => item.movie_id === movieId)
+    const behaviorType = currentItem?.behavior_type || behaviorTypeMap[activeTab.value]
+
+    const removed = await userStore.cancelBehavior(movieId, behaviorType)
+    if (removed) {
+      userStore.removeFromTab(currentTabKey, movieId)
+      ElMessage.success('已删除')
+    } else {
+      ElMessage.error('删除失败')
+    }
   } catch (error) {
     console.error('删除失败:', error)
     ElMessage.error('删除失败')
@@ -532,9 +555,9 @@ const handleRemove = async (movieId) => {
 const handleMarkAsWatched = async (movieId) => {
   try {
     await userStore.trackBehavior(movieId, 'watch')
-    userStore.removeFromTab('collects', movieId)
     // 添加到已看过列表
     const movie = userStore.tabsData.collects.find(item => item.movie_id === movieId)
+    userStore.removeFromTab('collects', movieId)
     if (movie) {
       userStore.updateTabData('watches', movie)
     }
@@ -771,86 +794,61 @@ const formatDate = (dateString) => {
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.2);
 }
 
-:deep(.el-tabs__nav-wrap) {
-  margin-bottom: 32px;
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(255, 255, 255, 0.02);
-  padding: 0 50px;
-  border-radius: 16px 16px 0 0;
-  overflow: visible;
-}
-
-/* 基础 Tab 样式 */
-:deep(.el-tabs__item) {
-  color: #9ca3af;
-  font-size: 1.1rem;
-  font-weight: 500;
-  padding: 0 32px !important;
-  height: 64px;
-  line-height: 64px;
-  transition: all 0.3s ease;
-  position: relative;
+:deep(.custom-tabs .el-tabs__nav-wrap) {
   margin: 0;
-  text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  border-radius: 8px 8px 0 0;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0));
 }
 
-/* 关键修复：使用更高优先级的选择器确保所有 Tab 悬停和激活状态对称 */
-:deep(.custom-tabs .el-tabs__nav-wrap .el-tabs__item.is-active),
-:deep(.custom-tabs .el-tabs__item.is-active) {
-  color: var(--primary-gold) !important;
-  font-weight: 600 !important;
-  background: rgba(212, 175, 55, 0.15) !important;
-  border-radius: 8px 8px 0 0 !important;
-  transform: translateY(2px) !important;
-  /* 关键：左右对称的阴影 */
-  box-shadow: 
-    0 4px 20px rgba(212, 175, 55, 0.3), 
-    -2px 0 10px rgba(212, 175, 55, 0.1), 
-    2px 0 10px rgba(212, 175, 55, 0.1) !important;
+:deep(.custom-tabs .el-tabs__nav-scroll) {
+  padding: 8px 0 10px;
+}
+
+:deep(.custom-tabs .el-tabs__nav) {
+  gap: 0;
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(14, 18, 26, 0.66);
+}
+
+:deep(.custom-tabs .el-tabs__item) {
   position: relative;
-  z-index: 1;
+  height: 56px;
+  line-height: 56px;
+  padding: 0 30px !important;
+  margin: 0 !important;
+  color: #a7adb9;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  transition: color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
 }
 
-/* 悬停状态也保持对称 */
-:deep(.custom-tabs .el-tabs__nav-wrap .el-tabs__item:hover),
+:deep(.custom-tabs .el-tabs__item:last-child) {
+  border-right: none;
+}
+
 :deep(.custom-tabs .el-tabs__item:hover) {
-  color: var(--primary-gold);
-  background: rgba(212, 175, 55, 0.1);
-  border-radius: 8px 8px 0 0;
-  /* 悬停时也添加对称阴影 */
-  box-shadow: 
-    0 4px 20px rgba(212, 175, 55, 0.2), 
-    -2px 0 10px rgba(212, 175, 55, 0.05), 
-    2px 0 10px rgba(212, 175, 55, 0.05);
+  color: #d7dbe3;
+  background: rgba(255, 255, 255, 0.03);
 }
 
-/* 确保第一个和最后一个 Tab 没有特殊的非对称样式 */
-:deep(.el-tabs__item:first-child),
-:deep(.el-tabs__item:last-child) {
-  padding-left: 32px !important;
-  padding-right: 32px !important;
-  border-radius: 8px 8px 0 0 !important;
+:deep(.custom-tabs .el-tabs__item.is-active) {
+  color: #f4e4a6 !important;
+  background:
+    linear-gradient(180deg, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.1) 100%) !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
 }
 
-:deep(.el-tabs__item:first-child.is-active),
-:deep(.el-tabs__item:last-child.is-active) {
-  border-radius: 8px 8px 0 0 !important;
-  box-shadow: 
-    0 4px 20px rgba(212, 175, 55, 0.3), 
-    -2px 0 10px rgba(212, 175, 55, 0.1), 
-    2px 0 10px rgba(212, 175, 55, 0.1) !important;
-}
-
-:deep(.el-tabs__active-bar) {
-  background: linear-gradient(90deg, var(--primary-gold), #ffd700);
-  height: 4px;
+:deep(.custom-tabs .el-tabs__active-bar) {
+  height: 2px;
   border-radius: 2px;
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.6);
+  background: linear-gradient(90deg, #d4af37, #f4e4a6, #d4af37);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.6);
 }
 
 /* Content Sections */
@@ -1336,43 +1334,38 @@ const formatDate = (dateString) => {
 }
 
 /* Settings */
-.settings-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
+.settings-unified-card-wrap {
+  max-width: 920px;
+  margin: 0 auto;
 }
 
-.setting-card {
-  background: linear-gradient(135deg, rgba(30, 32, 40, 0.8) 0%, rgba(20, 22, 28, 0.6) 100%);
-  border: 1px solid rgba(212, 175, 55, 0.08);
+.settings-unified-card {
+  background: linear-gradient(145deg, rgba(28, 32, 40, 0.92) 0%, rgba(18, 22, 30, 0.9) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.12);
+  border-radius: 20px;
   color: #fff;
-  border-radius: 18px;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  transition: all 0.3s ease;
 }
 
-.setting-card:hover {
-  border-color: rgba(212, 175, 55, 0.25);
-  box-shadow: 0 12px 40px rgba(212, 175, 55, 0.2);
-  transform: translateY(-6px);
+.settings-unified-card:hover {
+  border-color: rgba(212, 175, 55, 0.28);
+  box-shadow: 0 20px 44px rgba(212, 175, 55, 0.16);
 }
 
-:deep(.el-card__header) {
-  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+.settings-panel :deep(.el-card__body) {
+  padding: 0;
+}
+
+.settings-section {
   padding: 24px 28px;
-  position: relative;
 }
 
-:deep(.el-card__header::before) {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.3) 50%, transparent 100%);
+.settings-divider {
+  height: 1px;
+  margin: 0 28px;
+  background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.24) 50%, transparent 100%);
 }
 
 .card-header-row {
@@ -1382,6 +1375,55 @@ const formatDate = (dateString) => {
   font-weight: 700;
   font-size: 1.1rem;
   letter-spacing: 0.3px;
+  margin-bottom: 16px;
+}
+
+.avatar-upload-section {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.current-avatar {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  border: 2px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.upload-avatar-preview {
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.56);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  font-size: 12px;
+}
+
+.current-avatar:hover .avatar-overlay {
+  opacity: 1;
+}
+
+.avatar-tips p {
+  margin: 0;
+  line-height: 1.65;
+  color: #9ca3af;
+  font-size: 0.88rem;
 }
 
 :deep(.el-form-item__label) {
@@ -1482,7 +1524,7 @@ const formatDate = (dateString) => {
 }
 
 .security-list {
-  padding: 12px 0;
+  padding: 4px 0 0;
 }
 
 .sec-item {
@@ -1510,8 +1552,8 @@ const formatDate = (dateString) => {
 }
 
 .w-100 {
-  width: 100%;
-  margin-top: 12px;
+  min-width: 140px;
+  margin-top: 8px;
 }
 
 /* Animations */
@@ -1551,8 +1593,18 @@ const formatDate = (dateString) => {
     box-sizing: border-box;
   }
 
-  .settings-grid {
-    grid-template-columns: 1fr;
+  .settings-section {
+    padding: 18px 16px;
+  }
+
+  .settings-divider {
+    margin: 0 16px;
+  }
+
+  .avatar-upload-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
   }
 
   .watchlist-grid {
@@ -1670,5 +1722,498 @@ const formatDate = (dateString) => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+/* ==================== Profile Polish Overrides ==================== */
+.cinema-profile {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(1200px 500px at 50% -5%, rgba(212, 175, 55, 0.22), transparent 70%),
+    linear-gradient(180deg, #090b10 0%, #0d1016 40%, #0a0c12 100%);
+}
+
+.cinema-profile::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 3px 3px;
+  opacity: 0.22;
+}
+
+.hero-section {
+  min-height: 380px;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
+}
+
+.hero-bg-image {
+  filter: saturate(1.12) contrast(1.02) brightness(0.62);
+  transform: scale(1.03);
+}
+
+.hero-bg-overlay {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 14, 0.38) 0%, rgba(5, 8, 14, 0.82) 55%, rgba(5, 8, 14, 0.95) 100%);
+}
+
+.hero-content {
+  width: 100%;
+  padding-bottom: var(--space-2xl);
+}
+
+.user-identity {
+  padding: var(--space-xl);
+  border-radius: var(--radius-2xl);
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  background: linear-gradient(140deg, rgba(16, 20, 30, 0.86) 0%, rgba(16, 20, 30, 0.66) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42);
+}
+
+.user-name {
+  letter-spacing: 0.02em;
+  text-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+
+.quick-stats {
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-xl);
+  border: 1px solid rgba(212, 175, 55, 0.12);
+  background: linear-gradient(145deg, rgba(13, 16, 24, 0.8), rgba(13, 16, 24, 0.58));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.stat-item {
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all var(--transition-base);
+}
+
+.stat-item:hover {
+  border-color: rgba(212, 175, 55, 0.35);
+  transform: translateY(-2px);
+}
+
+.tabs-wrapper {
+  margin-top: var(--space-xl);
+  border-radius: 22px;
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  background: linear-gradient(170deg, rgba(18, 22, 30, 0.88), rgba(12, 14, 22, 0.8));
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+:deep(.custom-tabs .el-tabs__header) {
+  margin: 0;
+  background:
+    linear-gradient(90deg, rgba(212, 175, 55, 0.06), rgba(212, 175, 55, 0.02), rgba(212, 175, 55, 0.06));
+}
+
+:deep(.custom-tabs .el-tabs__nav-wrap::after) {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.25), transparent);
+}
+
+:deep(.custom-tabs .el-tabs__item) {
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+}
+
+.tab-panel {
+  border-top: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.movie-card-horizontal,
+.watchlist-item,
+.favorite-item,
+.watched-item,
+.history-item {
+  will-change: transform;
+}
+
+.wl-info h4,
+.favorite-info h4,
+.watched-info h4,
+.history-info h4 {
+  margin-bottom: 4px;
+}
+
+.settings-unified-card {
+  background: linear-gradient(160deg, rgba(20, 24, 34, 0.94) 0%, rgba(13, 16, 24, 0.9) 100%);
+}
+
+:deep(.el-empty) {
+  border: 1px dashed rgba(212, 175, 55, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.01);
+}
+
+@media (max-width: 992px) {
+  .quick-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-section {
+    min-height: 320px;
+  }
+
+  .user-identity {
+    width: 100%;
+    padding: var(--space-lg);
+  }
+
+  .tabs-wrapper {
+    border-radius: 16px;
+  }
+
+  :deep(.custom-tabs .el-tabs__item) {
+    height: 54px;
+    line-height: 54px;
+    padding: 0 18px !important;
+  }
+}
+
+/* ==================== Tabs Fusion Refinement ==================== */
+.tabs-wrapper {
+  padding: 10px 10px 0;
+}
+
+:deep(.custom-tabs .el-tabs__header) {
+  margin-bottom: 0;
+  background: transparent;
+}
+
+:deep(.custom-tabs .el-tabs__nav-wrap) {
+  border-bottom: none;
+  padding: 0;
+  background: transparent;
+}
+
+:deep(.custom-tabs .el-tabs__nav-scroll) {
+  padding: 0;
+}
+
+:deep(.custom-tabs .el-tabs__nav) {
+  border-radius: 14px 14px 0 0;
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(17, 21, 30, 0.9) 0%, rgba(14, 18, 26, 0.78) 100%);
+}
+
+:deep(.custom-tabs .el-tabs__item) {
+  border-right-color: rgba(255, 255, 255, 0.06);
+}
+
+:deep(.custom-tabs .el-tabs__item.is-active) {
+  box-shadow: inset 0 -1px 0 rgba(212, 175, 55, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:deep(.custom-tabs .el-tabs__content) {
+  margin-top: 0;
+  border-top: 1px solid rgba(212, 175, 55, 0.14);
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, rgba(14, 18, 26, 0.72) 0%, rgba(10, 13, 20, 0.52) 100%);
+}
+
+.tab-panel {
+  border-top: none;
+  padding-top: 28px;
+}
+
+/* ==================== Natural Hero Layout ==================== */
+.cinema-profile .hero-content {
+  display: block;
+  padding-bottom: 28px;
+}
+
+.cinema-profile .user-identity {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.cinema-profile .quick-stats {
+  margin-top: 18px;
+  padding: 0;
+  display: flex;
+  gap: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.cinema-profile .stat-item {
+  min-width: 84px;
+  padding: 0 16px;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  transform: none !important;
+}
+
+.cinema-profile .stat-item:first-child {
+  padding-left: 0;
+}
+
+.cinema-profile .stat-item + .stat-item {
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.cinema-profile .stat-item:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.cinema-profile .stat-num {
+  font-size: 2.1rem;
+  line-height: 1;
+  color: #f2f5f9;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.cinema-profile .stat-desc {
+  margin-top: 4px;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: rgba(232, 236, 243, 0.7);
+}
+
+@media (max-width: 768px) {
+  .cinema-profile .quick-stats {
+    width: 100%;
+    gap: 10px 0;
+  }
+
+  .cinema-profile .stat-item {
+    min-width: calc(50% - 1px);
+    padding: 4px 12px;
+  }
+
+  .cinema-profile .stat-item:nth-child(odd) {
+    padding-left: 0;
+  }
+
+  .cinema-profile .stat-item:nth-child(2n + 1) {
+    border-left: none;
+  }
+}
+
+/* ==================== Ratings Item Redesign ==================== */
+.ratings-timeline .timeline-list {
+  padding-left: 0;
+}
+
+.ratings-timeline .timeline-item {
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.ratings-timeline .timeline-marker {
+  padding-top: 34px;
+}
+
+.ratings-timeline .marker-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #f4e4a6, #d4af37);
+  box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.15), 0 0 16px rgba(212, 175, 55, 0.35);
+}
+
+.ratings-timeline .marker-line {
+  width: 2px;
+  margin-top: 8px;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.45), rgba(212, 175, 55, 0.08));
+}
+
+.ratings-timeline .time-label {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(230, 236, 244, 0.86);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ratings-timeline .movie-card-horizontal {
+  gap: 14px;
+  align-items: stretch;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(140deg, rgba(15, 18, 26, 0.86), rgba(12, 15, 22, 0.62));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ratings-timeline .movie-card-horizontal:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212, 175, 55, 0.42);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+}
+
+.ratings-timeline .mini-poster {
+  width: 72px;
+  height: 102px;
+  border-radius: 10px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+}
+
+.ratings-timeline .movie-details {
+  justify-content: center;
+}
+
+.ratings-timeline .movie-title {
+  margin-bottom: 8px;
+  font-size: 1.02rem;
+  font-weight: 650;
+}
+
+.ratings-timeline .rating-display {
+  margin-bottom: 8px;
+}
+
+.ratings-timeline .score-text {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f2f6fa;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.34), rgba(212, 175, 55, 0.14));
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+
+.ratings-timeline .short-comment {
+  margin-top: 2px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: rgba(230, 234, 241, 0.8);
+}
+
+.ratings-timeline .short-comment.muted {
+  color: rgba(168, 176, 188, 0.72);
+}
+
+@media (max-width: 768px) {
+  .ratings-timeline .timeline-item {
+    gap: 12px;
+  }
+
+  .ratings-timeline .timeline-marker {
+    padding-top: 30px;
+  }
+
+  .ratings-timeline .movie-card-horizontal {
+    flex-direction: row;
+    text-align: left;
+    padding: 12px;
+  }
+
+  .ratings-timeline .mini-poster {
+    width: 64px;
+    height: 92px;
+  }
+}
+
+/* ==================== Settings Flat Layout ==================== */
+.settings-unified-card-wrap {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.settings-flow {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.settings-panel .settings-section {
+  padding: 20px 0;
+}
+
+.settings-panel .settings-section:first-child {
+  padding-top: 4px;
+}
+
+.settings-panel .settings-divider {
+  margin: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.22), transparent);
+}
+
+.settings-panel .card-header-row {
+  margin-bottom: 14px;
+  font-size: 1.26rem;
+}
+
+.settings-panel .avatar-upload-section {
+  gap: 24px;
+  align-items: center;
+}
+
+.settings-panel .current-avatar {
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.08), 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.settings-panel .avatar-tips p {
+  font-size: 0.95rem;
+}
+
+.settings-panel .security-list {
+  padding-top: 0;
+}
+
+.settings-panel .sec-item {
+  padding: 10px 0 0;
+  border-bottom: none;
+}
+
+.settings-panel .sec-title {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 768px) {
+  .settings-panel .settings-section {
+    padding: 14px 0;
+  }
+
+  .settings-panel .card-header-row {
+    font-size: 1.08rem;
+  }
+
+  .settings-panel .avatar-upload-section {
+    gap: 12px;
+    align-items: flex-start;
+  }
 }
 </style>

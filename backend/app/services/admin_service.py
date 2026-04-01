@@ -14,7 +14,7 @@ from app.models.user import User
 from app.models.movie import Movie
 from app.models.rating import Rating
 from app.models.user_history import UserHistory
-from app.schemas.user import UserUpdate
+from app.schemas.user import UserCreate, UserUpdate, AdminUserCreate
 
 
 class AdminService:

@@ -8,7 +8,7 @@ export default defineConfig({
     vue(),
     vueDevTools({
       devtools: {
-        enabled: false
+        enabled: true
       }
     }),
   ],
@@ -17,10 +17,18 @@ export default defineConfig({
       '@': resolve(__dirname, 'src')
     }
   },
+  test: {
+    environment: 'jsdom',
+    globals: true
+  },
   server: {
     port: 5173,
     proxy: {
       '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true
+      },
+      '/uploads': {
         target: 'http://localhost:8000',
         changeOrigin: true
       }

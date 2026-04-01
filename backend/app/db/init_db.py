@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.rating import Rating
 from app.models.user_history import UserHistory
 from app.models.recommendation import Recommendation
+from app.models.recommendation_task import RecommendationTask
 
 
 async def init_database():

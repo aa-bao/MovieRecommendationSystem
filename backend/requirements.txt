@@ -22,24 +22,19 @@ bcrypt
 # ========== Machine Learning ==========
 torch
 scikit-learn
-pandas
+joblib
 numpy
-scipy
 
 # ========== Gradient Boosting ==========
 xgboost
 lightgbm
 catboost
 
-# ========== Optimization ==========
-optuna  # 超参数优化
-
 # ========== Image Processing ==========
 Pillow
 
 # ========== Utilities ==========
 python-dotenv
-tqdm
 apscheduler
 
 # ========== Testing ==========

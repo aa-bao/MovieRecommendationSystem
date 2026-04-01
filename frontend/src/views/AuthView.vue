@@ -3,7 +3,7 @@
     <div class="auth-box">
       <div class="auth-header">
         <h1>{{ isLogin ? '登录' : '注册' }}</h1>
-        <p>{{ isLogin ? '欢迎回来！' : '创建一个新账户' }}</p>
+        <p>{{ isLogin ? '欢迎回来' : '创建一个新账户' }}</p>
       </div>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px" @submit.prevent="handleSubmit">
@@ -99,9 +99,12 @@ const handleSubmit = async () => {
       })
 
     if (success) {
-      ElMessage.success(isLogin.value ? '登录成功！' : '注册成功！')
+      ElMessage.success(isLogin.value ? '登录成功' : '注册成功')
       router.push('/')
+      return
     }
+
+    ElMessage.error(authStore.errorMessage || (isLogin.value ? '登录失败，请检查用户名和密码' : '注册失败，请稍后重试'))
   } catch (error) {
     console.error('Auth failed:', error)
   }
@@ -120,7 +123,6 @@ const handleSubmit = async () => {
   overflow: hidden;
 }
 
-/* 背景装饰 */
 .auth-container::before {
   content: '';
   position: absolute;
@@ -128,9 +130,7 @@ const handleSubmit = async () => {
   left: -50%;
   width: 200%;
   height: 200%;
-  background: radial-gradient(circle at center,
-      rgba(212, 175, 55, 0.05) 0%,
-      transparent 50%);
+  background: radial-gradient(circle at center, rgba(212, 175, 55, 0.05) 0%, transparent 50%);
   animation: float 20s ease-in-out infinite;
   pointer-events: none;
 }
@@ -168,7 +168,6 @@ const handleSubmit = async () => {
   margin: 0;
 }
 
-/* ==================== 表单样式 ==================== */
 :deep(.el-form-item__label) {
   color: var(--text-primary) !important;
   font-weight: 500;
@@ -197,7 +196,6 @@ const handleSubmit = async () => {
   color: var(--text-muted) !important;
 }
 
-/* 提交按钮 */
 :deep(.el-button--primary) {
   width: 100%;
   padding: var(--space-md) 0;
@@ -214,7 +212,6 @@ const handleSubmit = async () => {
   box-shadow: var(--glow-gold-strong) !important;
 }
 
-/* ==================== 页脚 ==================== */
 .auth-footer {
   text-align: center;
   margin-top: var(--space-xl);

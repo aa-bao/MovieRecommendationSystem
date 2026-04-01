@@ -68,7 +68,7 @@
         <el-table-column label="类型" width="150">
           <template #default="{ row }">
             <el-tag
-              v-for="genre in row.genres?.slice(0, 2)"
+              v-for="genre in getDisplayGenres(row.genres)"
               :key="genre"
               size="small"
               type="success"
@@ -185,23 +185,19 @@
         <el-form-item label="海报">
           <div class="upload-container">
             <el-upload
-              :action="posterUploadAction"
-              :headers="uploadHeaders"
               :show-file-list="false"
-              :before-upload="beforePosterUpload"
-              :on-success="handlePosterSuccess"
-              :on-error="handleUploadError"
+              :auto-upload="false"
+              :on-change="handlePosterFileChange"
               accept=".jpg,.jpeg,.png,.webp"
-              :disabled="editingMovie === null && tempMovieId === null"
             >
-              <div class="upload-area" v-if="!movieForm.poster_image">
+              <div class="upload-area" v-if="!posterDisplaySrc">
                 <el-icon class="upload-icon"><Plus /></el-icon>
                 <div class="upload-text">点击上传海报</div>
                 <div class="upload-hint">支持 jpg、png、webp 格式，最大10MB</div>
               </div>
               <div class="image-preview" v-else>
                 <el-image
-                  :src="getImageUrl(movieForm.poster_image)"
+                  :src="posterDisplaySrc"
                   fit="cover"
                   style="width: 120px; height: 180px; border-radius: 4px"
                 >
@@ -221,23 +217,19 @@
         <el-form-item label="轮播图">
           <div class="upload-container">
             <el-upload
-              :action="bannerUploadAction"
-              :headers="uploadHeaders"
               :show-file-list="false"
-              :before-upload="beforeBannerUpload"
-              :on-success="handleBannerSuccess"
-              :on-error="handleUploadError"
+              :auto-upload="false"
+              :on-change="handleBannerFileChange"
               accept=".jpg,.jpeg,.png,.webp"
-              :disabled="editingMovie === null && tempMovieId === null"
             >
-              <div class="upload-area" v-if="!movieForm.banner_image">
+              <div class="upload-area" v-if="!bannerDisplaySrc">
                 <el-icon class="upload-icon"><Plus /></el-icon>
                 <div class="upload-text">点击上传轮播图</div>
                 <div class="upload-hint">支持 jpg、png、webp 格式，最大10MB</div>
               </div>
               <div class="image-preview banner-preview" v-else>
                 <el-image
-                  :src="getImageUrl(movieForm.banner_image)"
+                  :src="bannerDisplaySrc"
                   fit="cover"
                   style="width: 240px; height: 100px; border-radius: 4px"
                 >
@@ -293,20 +285,12 @@
           </div>
         </el-form-item>
 
-        <!-- 提示信息 -->
-        <el-alert
-          v-if="!editingMovie && !tempMovieId"
-          title="请先填写电影信息并保存后，再上传图片"
-          type="info"
-          :closable="false"
-          show-icon
-        />
       </el-form>
 
       <template #footer>
         <el-button @click="showCreateDialog = false">取消</el-button>
         <el-button type="primary" @click="handleSubmit" :loading="submitting">
-          {{ editingMovie || tempMovieId ? '保存' : '下一步（上传图片）' }}
+          保存
         </el-button>
       </template>
     </el-dialog>
@@ -318,9 +302,7 @@ import { ref, onMounted, computed } from 'vue'
 import { Plus, Search, Picture, Star, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminApi } from '@/api/admin'
-import { useAuthStore } from '@/store/auth'
-
-const authStore = useAuthStore()
+import { batchUploadImages } from '@/api/uploads'
 const loading = ref(false)
 const movies = ref([])
 const filters = ref({
@@ -333,7 +315,14 @@ const filters = ref({
 const showCreateDialog = ref(false)
 const editingMovie = ref(null)
 const submitting = ref(false)
-const tempMovieId = ref(null) // 用于新创建电影的临时ID
+const pendingImages = ref({
+  poster: null,
+  banner: null
+})
+const localPreview = ref({
+  poster: '',
+  banner: ''
+})
 
 const pagination = ref({
   page: 1,
@@ -354,22 +343,8 @@ const movieForm = ref({
   video_urls: []
 })
 
-// 上传配置
-const posterUploadAction = computed(() => {
-  const movieId = editingMovie.value?.id ?? tempMovieId.value
-  if (movieId === null || movieId === undefined) return ''
-  return `http://localhost:8000/api/uploads/upload/${movieId}?image_type=poster`
-})
-
-const bannerUploadAction = computed(() => {
-  const movieId = editingMovie.value?.id ?? tempMovieId.value
-  if (movieId === null || movieId === undefined) return ''
-  return `http://localhost:8000/api/uploads/upload/${movieId}?image_type=banner`
-})
-
-const uploadHeaders = computed(() => ({
-  'Authorization': `Bearer ${authStore.token}`
-}))
+const posterDisplaySrc = computed(() => localPreview.value.poster || getImageUrl(movieForm.value.poster_image))
+const bannerDisplaySrc = computed(() => localPreview.value.banner || getImageUrl(movieForm.value.banner_image))
 
 // 获取完整图片URL
 const getImageUrl = (url) => {
@@ -383,6 +358,22 @@ const getImageUrl = (url) => {
 const handleImageError = (event) => {
   console.error('Image failed to load:', event.target.src)
 }
+
+// 统一类型字段，避免字符串被按字符拆分（如“剧情”变成“剧”“情”）
+const normalizeGenres = (genres) => {
+  if (Array.isArray(genres)) {
+    return genres.map(item => String(item).trim()).filter(Boolean)
+  }
+  if (typeof genres === 'string') {
+    return genres
+      .split(/[\/,，、|]/)
+      .map(item => item.trim())
+      .filter(Boolean)
+  }
+  return []
+}
+
+const getDisplayGenres = (genres) => normalizeGenres(genres).slice(0, 2)
 
 // 获取电影列表
 const fetchMovies = async () => {
@@ -431,7 +422,7 @@ const resetFilters = () => {
 // 编辑电影
 const handleEdit = (movie) => {
   editingMovie.value = movie
-  tempMovieId.value = null
+  resetUploadState()
   movieForm.value = {
     title_cn: movie.title_cn,
     title_en: movie.title_en || '',
@@ -439,7 +430,7 @@ const handleEdit = (movie) => {
     actors: movie.actors || '',
     description: movie.description || '',
     release_year: movie.release_year || new Date().getFullYear(),
-    genres: movie.genres || [],
+    genres: normalizeGenres(movie.genres),
     poster_image: movie.poster_image || '',
     banner_image: movie.banner_image || '',
     video_urls: movie.video_urls || []
@@ -483,8 +474,7 @@ const handleDelete = async (movie) => {
   }
 }
 
-// 上传前验证
-const beforePosterUpload = (file) => {
+const validateImageFile = (file) => {
   const isImage = file.type.startsWith('image/')
   const isLt10M = file.size / 1024 / 1024 < 10
 
@@ -496,67 +486,60 @@ const beforePosterUpload = (file) => {
     ElMessage.error('图片大小不能超过 10MB!')
     return false
   }
-
-  // 修改上传URL的image_type参数
-  const movieId = editingMovie.value?.id || tempMovieId.value
-  if (!movieId) {
-    ElMessage.warning('请先保存电影信息')
-    return false
-  }
-
   return true
 }
 
-const beforeBannerUpload = (file) => {
-  const isImage = file.type.startsWith('image/')
-  const isLt10M = file.size / 1024 / 1024 < 10
-
-  if (!isImage) {
-    ElMessage.error('只能上传图片文件!')
-    return false
+const revokePreview = (type) => {
+  const current = localPreview.value[type]
+  if (current && current.startsWith('blob:')) {
+    URL.revokeObjectURL(current)
   }
-  if (!isLt10M) {
-    ElMessage.error('图片大小不能超过 10MB!')
-    return false
-  }
-
-  const movieId = editingMovie.value?.id || tempMovieId.value
-  if (!movieId) {
-    ElMessage.warning('请先保存电影信息')
-    return false
-  }
-
-  return true
+  localPreview.value[type] = ''
 }
 
-// 上传成功回调
-const handlePosterSuccess = (response) => {
-  if (response.url) {
-    movieForm.value.poster_image = response.url
-    ElMessage.success('海报上传成功')
-  }
+const setImagePreview = (type, rawFile) => {
+  revokePreview(type)
+  localPreview.value[type] = URL.createObjectURL(rawFile)
 }
 
-const handleBannerSuccess = (response) => {
-  if (response.url) {
-    movieForm.value.banner_image = response.url
-    ElMessage.success('轮播图上传成功')
+const handlePosterFileChange = (file) => {
+  const rawFile = file.raw
+  if (!rawFile || !validateImageFile(rawFile)) {
+    return
   }
+  pendingImages.value.poster = rawFile
+  setImagePreview('poster', rawFile)
 }
 
-// 上传失败回调
-const handleUploadError = (error) => {
-  console.error('Upload error:', error)
-  ElMessage.error('图片上传失败')
+const handleBannerFileChange = (file) => {
+  const rawFile = file.raw
+  if (!rawFile || !validateImageFile(rawFile)) {
+    return
+  }
+  pendingImages.value.banner = rawFile
+  setImagePreview('banner', rawFile)
+}
+
+const resetUploadState = () => {
+  revokePreview('poster')
+  revokePreview('banner')
+  pendingImages.value = {
+    poster: null,
+    banner: null
+  }
 }
 
 // 移除海报
 const removePoster = () => {
+  pendingImages.value.poster = null
+  revokePreview('poster')
   movieForm.value.poster_image = ''
 }
 
 // 移除轮播图
 const removeBanner = () => {
+  pendingImages.value.banner = null
+  revokePreview('banner')
   movieForm.value.banner_image = ''
 }
 
@@ -604,6 +587,8 @@ const handleSubmit = async () => {
 
   submitting.value = true
   try {
+    let movieId
+
     if (editingMovie.value) {
       // 更新现有电影
       const data = {
@@ -613,21 +598,9 @@ const handleSubmit = async () => {
         video_urls: processedVideoUrls
       }
       await adminApi.updateMovie(editingMovie.value.id, data)
-      ElMessage.success('更新成功')
-      showCreateDialog.value = false
-    } else if (tempMovieId.value) {
-      // 已创建电影，只更新
-      const data = {
-        ...movieForm.value,
-        poster_image: movieForm.value.poster_image || undefined,
-        banner_image: movieForm.value.banner_image || undefined,
-        video_urls: processedVideoUrls
-      }
-      await adminApi.updateMovie(tempMovieId.value, data)
-      ElMessage.success('保存成功')
-      showCreateDialog.value = false
+      movieId = editingMovie.value.id
     } else {
-      // 创建新电影（先不包含图片）
+      // 创建新电影
       const data = {
         title_cn: movieForm.value.title_cn,
         title_en: movieForm.value.title_en,
@@ -640,17 +613,29 @@ const handleSubmit = async () => {
       }
 
       const response = await adminApi.createMovie(data)
-      tempMovieId.value = response.data.id
-      ElMessage.success('电影创建成功，现在可以上传图片了')
-
-      // 不关闭对话框，让用户继续上传图片
+      movieId = response.data?.id ?? response.data?.data?.id
+      if (!movieId) {
+        throw new Error('createMovie succeeded but movie id is missing in response')
+      }
     }
 
-    if (!tempMovieId.value || editingMovie.value) {
-      editingMovie.value = null
-      tempMovieId.value = null
-      fetchMovies()
+    if (pendingImages.value.poster || pendingImages.value.banner) {
+      const uploadResponse = await batchUploadImages(movieId, {
+        poster: pendingImages.value.poster,
+        banner: pendingImages.value.banner
+      })
+
+      if (uploadResponse?.data?.poster?.url) {
+        movieForm.value.poster_image = uploadResponse.data.poster.url
+      }
+      if (uploadResponse?.data?.banner?.url) {
+        movieForm.value.banner_image = uploadResponse.data.banner.url
+      }
     }
+
+    ElMessage.success(editingMovie.value ? '更新成功' : '创建成功')
+    showCreateDialog.value = false
+    fetchMovies()
   } catch (error) {
     console.error('Failed to save movie:', error)
     ElMessage.error('操作失败')
@@ -662,7 +647,7 @@ const handleSubmit = async () => {
 // 监听对话框关闭，重置表单
 const handleDialogClose = () => {
   editingMovie.value = null
-  tempMovieId.value = null
+  resetUploadState()
   movieForm.value = {
     title_cn: '',
     title_en: '',

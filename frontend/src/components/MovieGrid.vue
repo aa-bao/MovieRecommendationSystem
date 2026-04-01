@@ -4,7 +4,7 @@
     
 
     <div class="movie-grid">
-      <el-row :gutter="24" justify="center">
+      <el-row :gutter="24" justify="start">
         <el-col v-for="movie in movies" :key="movie.id" :xs="12" :sm="8" :md="6" :lg="4" :xl="4">
           <div class="movie-item">
             <MovieCard :movie="movie" :show-rating="showRating" />
@@ -107,7 +107,7 @@ export default defineComponent({
 /* ==================== 网格布局 ==================== */
 .movie-grid {
   width: 100%;
-  max-width: 1400px;
+  max-width: 100%;
 }
 
 .movie-item {

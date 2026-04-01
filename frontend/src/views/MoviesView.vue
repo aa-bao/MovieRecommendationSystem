@@ -5,7 +5,7 @@
       <div class="banner-content">
         <h1 class="page-title">电影大全</h1>
         <p class="page-subtitle">探索精彩电影世界，发现无限可能</p>
-        <div class="banner-decoration"></div>
+        
       </div>
     </div>
 

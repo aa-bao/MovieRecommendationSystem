@@ -53,10 +53,6 @@ class ModelConfig(BaseConfig):
     model_dir: str = Field(default="backend/app/models/ml", description="模型目录")
     svd_model_filename: str = Field(default="SVD_model_pytorch.pth", description="SVD 模型文件名")
     encoders_filename: str = Field(default="encoders.pkl", description="编码器文件名")
-    ncf_model_filename: str = Field(default="NCF_model.pth", description="NCF 模型文件名")
-    ncf_encoders_filename: str = Field(default="ncf_encoders.pkl", description="NCF 编码器文件名")
-    ncf_model_optimized_filename: str = Field(default="NCF_model_optimized.pth", description="优化后的NCF模型文件名")
-    ncf_encoders_optimized_filename: str = Field(default="ncf_encoders_optimized.pkl", description="优化后的NCF编码器文件名")
     stacking_ensemble_filename: str = Field(default="stacking_ensemble_pre.pkl", description="Stacking集成模型文件名")
     feature_columns_filename: str = Field(default="feature_columns_enhanced.pkl", description="特征列配置文件名")
     xgboost_enhanced_filename: str = Field(default="xgboost_enhanced_pre.pkl", description="增强版XGBoost模型文件名")
@@ -74,30 +70,6 @@ class ModelConfig(BaseConfig):
         """获取编码器完整路径。"""
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         return os.path.join(base_dir, "app", "models", "ml", "torch", self.encoders_filename)
-
-    @property
-    def ncf_model_path(self) -> str:
-        """获取 NCF 模型完整路径。"""
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_model_filename)
-
-    @property
-    def ncf_encoders_path(self) -> str:
-        """获取 NCF 编码器完整路径。"""
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_encoders_filename)
-
-    @property
-    def ncf_model_optimized_path(self) -> str:
-        """获取优化后的NCF模型完整路径。"""
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_model_optimized_filename)
-
-    @property
-    def ncf_encoders_optimized_path(self) -> str:
-        """获取优化后的NCF编码器完整路径。"""
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return os.path.join(base_dir, "app", "models", "ml", "torch", self.ncf_encoders_optimized_filename)
 
     @property
     def stacking_ensemble_path(self) -> str:
@@ -209,22 +181,6 @@ class Settings(BaseConfig):
     @property
     def encoders_path(self) -> str:
         return self.models.encoders_path
-
-    @property
-    def ncf_model_path(self) -> str:
-        return self.models.ncf_model_path
-
-    @property
-    def ncf_encoders_path(self) -> str:
-        return self.models.ncf_encoders_path
-
-    @property
-    def ncf_model_optimized_path(self) -> str:
-        return self.models.ncf_model_optimized_path
-
-    @property
-    def ncf_encoders_optimized_path(self) -> str:
-        return self.models.ncf_encoders_optimized_path
 
     @property
     def stacking_ensemble_path(self) -> str:

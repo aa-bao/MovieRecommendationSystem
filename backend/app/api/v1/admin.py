@@ -3,17 +3,21 @@
 
 仅处理 HTTP 请求/响应，业务逻辑在服务层。
 """
+import os
+import time
+import uuid
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db, get_current_admin
 from app.services.admin_service import admin_service
-from app.schemas.user import UserUpdate, AdminUserListResponse
+from app.schemas.user import UserUpdate, UserCreate, AdminUserCreate, AdminUserListResponse
 from app.models.user import User
 from app.models.movie import Movie
 from app.crud import movie_crud, user_crud
+from app.services.user_service import user_service
 
 
 router = APIRouter()
@@ -54,6 +58,82 @@ async def get_users_admin(
         db, page=page, page_size=page_size, search=search,
         is_admin=is_admin, is_active=is_active
     )
+
+
+@router.post("/users")
+async def create_user_admin(
+    user_data: AdminUserCreate,
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员新增用户。
+    """
+    try:
+        user = await user_service.create_user(
+            db,
+            obj_in=UserCreate(username=user_data.username, password=user_data.password)
+        )
+        if user_data.avatar or user_data.is_admin or (user_data.is_active is False):
+            user = await user_service.update_user_status(
+                db,
+                user_id=user.id,
+                obj_in=UserUpdate(
+                    avatar=user_data.avatar,
+                    is_admin=user_data.is_admin,
+                    is_active=user_data.is_active
+                )
+            )
+        return {
+            "message": "用户创建成功",
+            "user": AdminUserListResponse.model_validate(user)
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/users/{user_id}/avatar")
+async def upload_user_avatar_admin(
+    user_id: int,
+    file: UploadFile = File(...),
+    current_admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    管理员为指定用户上传头像。
+    """
+    target_user = await user_crud.get(db, user_id)
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
+    allowed_extensions = {".jpg", ".jpeg", ".png", ".webp"}
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in allowed_extensions:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="仅支持 jpg/jpeg/png/webp")
+
+    content = await file.read()
+    if len(content) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="头像大小不能超过 2MB")
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    upload_dir = os.path.join(base_dir, "uploads", "avatars")
+    os.makedirs(upload_dir, exist_ok=True)
+    filename = f"avatar_{user_id}_{uuid.uuid4().hex[:8]}{ext}"
+    file_path = os.path.join(upload_dir, filename)
+
+    try:
+        with open(file_path, "wb") as f:
+            f.write(content)
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"头像保存失败: {str(e)}")
+
+    avatar_url = f"/uploads/avatars/{filename}?t={int(time.time())}"
+    updated_user = await user_service.update_avatar(db, user_id=user_id, avatar_url=avatar_url)
+    return {
+        "message": "头像上传成功",
+        "url": avatar_url,
+        "user": AdminUserListResponse.model_validate(updated_user)
+    }
 
 
 @router.put("/users/{user_id}")
@@ -174,7 +254,7 @@ async def get_movies_admin(
     total = await db.execute(select(func.count()).select_from(stmt))
     total_count = total.scalar()
 
-    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    stmt = stmt.order_by(Movie.id.desc()).offset((page - 1) * page_size).limit(page_size)
     result = await db.execute(stmt)
     movies = result.scalars().all()
 

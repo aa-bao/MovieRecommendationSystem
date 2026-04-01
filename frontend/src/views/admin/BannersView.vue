@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="banners-view">
     <div class="page-header">
       <div class="header-left">
@@ -53,9 +53,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="排序" width="100" align="center">
+        <el-table-column label="排序" width="130" align="center">
           <template #default="{ row }">
             <el-input-number
+              class="sort-input"
               v-model="row.banner_order"
               :min="0"
               :max="100"
@@ -467,6 +468,14 @@ onMounted(() => {
 .movie-meta {
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+.sort-input {
+  width: 100%;
+}
+
+.table-card :deep(.sort-input .el-input__wrapper) {
+  width: 100%;
 }
 
 .pagination-container {

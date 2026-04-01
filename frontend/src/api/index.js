@@ -31,8 +31,9 @@ api.interceptors.response.use(
   (error) => {
     // Don't show error for 401 - let the auth store handle it
     const isAuthError = error.response?.status === 401
+    const silentError = Boolean(error.config?.silentError)
 
-    if (!isAuthError) {
+    if (!isAuthError && !silentError) {
       const message = error.response?.data
         ? error.response.data.detail || error.response.data.message || '请求失败'
         : '网络错误'
@@ -53,3 +54,4 @@ api.interceptors.response.use(
 )
 
 export default api
+

@@ -132,8 +132,8 @@
               :formatter="getTaskStatusText"
             />
             <el-table-column
-              prop="total_recommendations"
-              label="推荐数"
+              prop="total_users"
+              label="用户数"
               width="80"
             />
             <el-table-column
@@ -180,7 +180,11 @@ const currentModelName = computed(() => {
 })
 
 // 方法
-const getTaskStatusTagType = (status) => {
+const getTaskStatusTagType = (statusOrRow) => {
+  let status = statusOrRow
+  if (typeof statusOrRow === 'object') {
+    status = statusOrRow.status
+  }
   const types = {
     pending: 'warning',
     running: 'info',
@@ -190,7 +194,11 @@ const getTaskStatusTagType = (status) => {
   return types[status] || 'info'
 }
 
-const getTaskStatusText = (status) => {
+const getTaskStatusText = (statusOrRow) => {
+  let status = statusOrRow
+  if (typeof statusOrRow === 'object') {
+    status = statusOrRow.status
+  }
   const texts = {
     pending: '待执行',
     running: '执行中',

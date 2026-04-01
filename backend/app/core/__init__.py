@@ -3,14 +3,16 @@
 """
 from app.core.recommendation import (
     recommendation_engine,
-    ncf_recommendation_engine,
-    ncf_optimized_recommendation_engine,
-    stacking_recommendation_engine
+    stacking_recommendation_engine,
+    xgboost_recommendation_engine,
+    lightgbm_recommendation_engine,
+    catboost_recommendation_engine
 )
 
 __all__ = [
     "recommendation_engine",
-    "ncf_recommendation_engine",
-    "ncf_optimized_recommendation_engine",
-    "stacking_recommendation_engine"
+    "stacking_recommendation_engine",
+    "xgboost_recommendation_engine",
+    "lightgbm_recommendation_engine",
+    "catboost_recommendation_engine"
 ]

@@ -346,8 +346,36 @@ class OfflineRecommendationService:
         recommendation_date: date,
         model_version: str,
     ):
-        """保存推荐结果到数据库（目前未实现）"""
-        print(f"✓ 生成了 {len(recommendations)} 条推荐记录，但未保存到数据库")
+        """保存推荐结果到数据库"""
+        from app.models.recommendation import Recommendation
+        from sqlalchemy import delete
+
+        if not recommendations:
+            print("没有推荐需要保存")
+            return
+
+        # 获取所有用户ID
+        user_ids = list(set(rec['user_id'] for rec in recommendations))
+        print(f"为 {len(user_ids)} 个用户保存推荐...")
+
+        # 删除这些用户的旧推荐
+        delete_stmt = delete(Recommendation).where(Recommendation.user_id.in_(user_ids))
+        delete_result = await session.execute(delete_stmt)
+        print(f"删除了 {delete_result.rowcount} 条旧推荐记录")
+
+        # 批量插入新推荐
+        recommendation_objects = []
+        for rec in recommendations:
+            recommendation_objects.append(Recommendation(
+                user_id=rec['user_id'],
+                movie_id=rec['movie_id'],
+                predicted_score=rec['predicted_score'],
+                reason=f"每日推荐 - {model_version}"
+            ))
+
+        session.add_all(recommendation_objects)
+        await session.commit()
+        print(f"✓ 成功保存了 {len(recommendation_objects)} 条推荐记录到数据库")
 
     async def run(self, top_n: int = 10, model_version: str = "stacking_ensemble_v3"):
         """

@@ -22,6 +22,6 @@ export const behaviorApi = {
     api.get('/behavior/status', { params: { movie_id: movieId } }),
 
   // Delete behavior (e.g. cancel collect)
-  deleteBehavior: (movieId, behaviorType) =>
-    api.delete('/behavior/', { params: { movie_id: movieId, behavior_type: behaviorType } })
+  deleteBehavior: (movieId, behaviorType, options = {}) =>
+    api.delete('/behavior/', { params: { movie_id: movieId, behavior_type: behaviorType }, ...options })
 }

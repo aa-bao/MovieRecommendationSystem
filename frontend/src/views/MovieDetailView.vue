@@ -171,17 +171,7 @@
               暂无播放链接
             </span>
           </div>
-          <div class="my-rating-inline">
-            <span class="rating-label">评价：</span>
-            <span class="rating-stars-inline">
-              <span v-for="i in 5" :key="i" class="star-inline"
-                    :class="{ active: i <= userRating }"
-                    @click="handleStarClick(i)">
-                {{ i <= userRating ? '★' : '☆' }}
-              </span>
-            </span>
-            <span v-if="userRating > 0" class="rating-value">{{ userRating }}分</span>
-          </div>
+         
         </div>
       </div>
 

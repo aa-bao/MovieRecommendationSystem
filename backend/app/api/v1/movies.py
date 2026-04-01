@@ -75,6 +75,7 @@ async def get_movie(
 
 
 @router.get("/trending/hot", response_model=list[MovieResponse])
+@router.get("/hot", response_model=list[MovieResponse])
 async def get_hot_movies(
     limit: int = Query(10, ge=1, le=50, description="返回数量"),
     db: AsyncSession = Depends(get_db)

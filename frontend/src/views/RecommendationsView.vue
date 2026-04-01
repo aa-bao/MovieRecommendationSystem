@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="recommendations-view">
     <!-- Cinematic Background Layers -->
     <div class="cinematic-bg">
@@ -115,11 +115,16 @@ const cacheStatus = ref(null)
 const formattedRecommendations = computed(() => {
   return userStore.recommendations.map((item) => ({
     id: item.movie_id || item.id,
-    title_cn: item.title_cn,
-    title_en: item.title_en,
-    poster_image: item.poster_image || item.cover_image,
-    banner_image: item.banner_image,
-    rating: item.rating || { average_rating: item.avg_rating }
+    title_cn: item.title_cn || item.movie?.title_cn || '',
+    title_en: item.title_en || item.movie?.title_en || '',
+    poster_image: item.poster_image || item.movie?.poster_image || item.cover_image || '',
+    banner_image: item.banner_image || item.movie?.banner_image || '',
+    director: item.director || item.movie?.director || '',
+    actors: item.actors || item.movie?.actors || '',
+    description: item.description || item.movie?.description || '',
+    release_year: item.release_year || item.movie?.release_year || '',
+    genres: item.genres || item.movie?.genres || [],
+    rating: item.rating || item.movie?.rating || { average_rating: item.avg_rating }
   }))
 })
 

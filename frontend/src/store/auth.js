@@ -7,8 +7,12 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(null)
   const loading = ref(false)
   const initialized = ref(false)
+  const errorMessage = ref('')
 
   const isAuthenticated = computed(() => !!token.value)
+
+  const resolveAuthErrorMessage = (error, fallbackMessage) =>
+    error.response?.data?.detail || error.response?.data?.message || fallbackMessage
 
   // Initialize from localStorage and verify token
   const initAuth = async () => {
@@ -38,6 +42,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Register
   const register = async (credentials) => {
     loading.value = true
+    errorMessage.value = ''
     try {
       const response = await authApi.register(credentials)
       token.value = response.data.access_token
@@ -48,6 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       return true
     } catch (error) {
+      errorMessage.value = resolveAuthErrorMessage(error, '注册失败，请稍后重试')
       console.error('Register failed:', error)
       return false
     } finally {
@@ -58,6 +64,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Login
   const login = async (credentials) => {
     loading.value = true
+    errorMessage.value = ''
     try {
       const response = await authApi.login(credentials)
       token.value = response.data.access_token
@@ -68,6 +75,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       return true
     } catch (error) {
+      errorMessage.value = resolveAuthErrorMessage(error, '登录失败，请检查用户名和密码')
       console.error('Login failed:', error)
       return false
     } finally {
@@ -86,6 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Verify token
   const verifyToken = async () => {
     if (!token.value) return false
+    errorMessage.value = ''
 
     try {
       const response = await authApi.verifyToken()
@@ -93,6 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('user', JSON.stringify(response.data.user))
       return true
     } catch (error) {
+      errorMessage.value = resolveAuthErrorMessage(error, '登录状态已失效，请重新登录')
       console.error('Token verification failed:', error)
       // Token is invalid, clear state
       user.value = null
@@ -107,6 +117,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     token,
     loading,
+    errorMessage,
     isAuthenticated,
     initialized,
     initAuth,
