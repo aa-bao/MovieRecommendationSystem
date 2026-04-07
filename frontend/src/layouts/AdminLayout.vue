@@ -61,7 +61,8 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Expand, Fold,
   DataAnalysis, User, Film, Star, Picture,
-  HomeFilled, Cpu
+  Operation,
+  HomeFilled
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/store/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -77,9 +78,9 @@ const menuItems = [
   { path: '/admin', label: '数据概览', icon: DataAnalysis },
   { path: '/admin/users', label: '用户管理', icon: User },
   { path: '/admin/movies', label: '电影管理', icon: Film },
-  { path: '/admin/ratings', label: '评分与评论管理', icon: Star },
+  { path: '/admin/ratings', label: '内容审核中心', icon: Star },
   { path: '/admin/banners', label: '轮播图管理', icon: Picture },
-  { path: '/admin/recommendations', label: '推荐模型管理', icon: Cpu }
+  { path: '/admin/recommendation-models', label: '推荐模型管理', icon: Operation },
 ]
 
 // 当前面包屑
@@ -256,8 +257,7 @@ const handleUserAction = async (command) => {
 .admin-content :deep(.users-view),
 .admin-content :deep(.movies-view),
 .admin-content :deep(.ratings-view),
-.admin-content :deep(.banners-view),
-.admin-content :deep(.recommendation-models-view) {
+.admin-content :deep(.banners-view) {
   margin: 0 auto;
   padding: 0 !important;
 }
@@ -289,9 +289,6 @@ const handleUserAction = async (command) => {
 .admin-content :deep(.search-card),
 .admin-content :deep(.filter-card),
 .admin-content :deep(.table-card),
-.admin-content :deep(.model-selection-card),
-.admin-content :deep(.task-control-card),
-.admin-content :deep(.task-history-card),
 .admin-content :deep(.chart-card) {
   border: 1px solid var(--cinema-silver);
   border-radius: var(--radius-lg);
@@ -302,8 +299,6 @@ const handleUserAction = async (command) => {
 .admin-content :deep(.search-card),
 .admin-content :deep(.filter-card),
 .admin-content :deep(.table-card),
-.admin-content :deep(.model-selection-card),
-.admin-content :deep(.task-section),
 .admin-content :deep(.chart-card) {
   margin-bottom: 10px !important;
 }

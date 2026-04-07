@@ -54,6 +54,17 @@ export const deleteRating = (ratingId) => {
   return api.delete(`/admin/ratings/${ratingId}`)
 }
 
+export const moderateRating = (ratingId, action) => {
+  return api.put(`/admin/ratings/${ratingId}/moderate`, { action })
+}
+
+export const batchModerateRatings = (ratingIds, action) => {
+  return api.post('/admin/ratings/moderate/batch', {
+    rating_ids: ratingIds,
+    action
+  })
+}
+
 export const adminApi = {
   getAdminStats,
   getUsers,
@@ -66,5 +77,7 @@ export const adminApi = {
   updateMovie,
   deleteMovie,
   getRatings,
-  deleteRating
+  deleteRating,
+  moderateRating,
+  batchModerateRatings
 }

@@ -1,242 +1,480 @@
-"""
-离线推荐服务
+﻿from __future__ import annotations
 
-使用最优模型批量生成推荐
-"""
+import json
 import os
 import pickle
-import joblib
-import asyncio
-import numpy as np
-import torch
-from datetime import date
-from typing import List, Dict, Optional
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import select
+import joblib
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn as nn
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.session import async_session_factory
-from app.models.user import User
 from app.models.movie import Movie
 from app.models.rating import Rating
-from app.core.recommendation import MatrixFactorization
+from app.models.recommendation import Recommendation
+from app.models.user import User
+from app.schemas.recommendation import RecommendationResponse
+
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+NCF_ARTIFACT_ROOT = REPO_ROOT / "dataAndModel" / "scripts" / "model" / "torch"
+ACTIVE_MODEL_FILE = NCF_ARTIFACT_ROOT / "active_model.json"
+BEST_CANDIDATE_FILE = NCF_ARTIFACT_ROOT / "ncf_best_candidate.json"
+
+
+class MatrixFactorization(nn.Module):
+    def __init__(self, num_users, num_items, emb_size=100):
+        super().__init__()
+        self.user_emb = nn.Embedding(num_users, emb_size)
+        self.item_emb = nn.Embedding(num_items, emb_size)
+        self.user_bias = nn.Embedding(num_users, 1)
+        self.item_bias = nn.Embedding(num_items, 1)
+        self.user_emb.weight.data.uniform_(0, 0.05)
+        self.item_emb.weight.data.uniform_(0, 0.05)
+        self.user_bias.weight.data.uniform_(-0.01, 0.01)
+        self.item_bias.weight.data.uniform_(-0.01, 0.01)
+
+    def forward(self, u, v):
+        user_vec = self.user_emb(u)
+        item_vec = self.item_emb(v)
+        b_u = self.user_bias(u).squeeze()
+        b_v = self.item_bias(v).squeeze()
+        return (user_vec * item_vec).sum(1) + b_u + b_v
+
+
+class NCF(nn.Module):
+    def __init__(self, num_users, num_items, mf_dim=16, mlp_dims=(32, 16, 8), dropout=0.4):
+        super().__init__()
+        self.user_mf = nn.Embedding(num_users, mf_dim)
+        self.item_mf = nn.Embedding(num_items, mf_dim)
+        self.user_mlp = nn.Embedding(num_users, mlp_dims[0] // 2)
+        self.item_mlp = nn.Embedding(num_items, mlp_dims[0] // 2)
+        layers = []
+        for in_dim, out_dim in zip(mlp_dims[:-1], mlp_dims[1:]):
+            layers.extend([nn.Linear(in_dim, out_dim), nn.ReLU(), nn.Dropout(dropout)])
+        self.mlp = nn.Sequential(*layers)
+        self.predictor = nn.Linear(mf_dim + mlp_dims[-1], 1)
+        self._init_weights()
+
+    def _init_weights(self):
+        for emb in [self.user_mf, self.item_mf, self.user_mlp, self.item_mlp]:
+            nn.init.normal_(emb.weight, std=0.01)
+        for layer in self.mlp:
+            if isinstance(layer, nn.Linear):
+                nn.init.xavier_uniform_(layer.weight)
+                nn.init.zeros_(layer.bias)
+        nn.init.xavier_uniform_(self.predictor.weight)
+        nn.init.zeros_(self.predictor.bias)
+
+    def forward(self, users, items):
+        mf_vec = self.user_mf(users) * self.item_mf(items)
+        mlp_vec = torch.cat([self.user_mlp(users), self.item_mlp(items)], dim=-1)
+        mlp_vec = self.mlp(mlp_vec)
+        out = self.predictor(torch.cat([mf_vec, mlp_vec], dim=-1)).squeeze(-1)
+        return 1.0 + 4.0 * torch.sigmoid(out)
 
 
 class OfflineRecommendationService:
-    """离线推荐生成服务"""
-
     def __init__(
         self,
-        model_dir: Optional[str] = None,
         stacking_model_name: str = "stacking_ensemble_pre.pkl",
         feature_columns_name: str = "feature_columns_enhanced.pkl",
         torch_model_name: str = "SVD_model_pytorch.pth",
         encoders_name: str = "encoders.pkl",
+        ncf_model_name: str = "NCF_model_pytorch.pth",
+        ncf_encoders_name: str = "NCF_encoders.pkl",
     ):
-        """
-        初始化离线推荐服务
+        # Use backend configured artifact paths for Stacking/SVD models.
+        # These paths point to backend/app/models/ml by default.
+        self.stacking_model_path = Path(settings.stacking_ensemble_path)
+        self.feature_columns_path = Path(settings.feature_columns_path)
+        self.torch_model_path = Path(settings.svd_model_path)
+        self.encoders_path = Path(settings.encoders_path)
+        self.ncf_model_path = NCF_ARTIFACT_ROOT / ncf_model_name
+        self.ncf_encoders_path = NCF_ARTIFACT_ROOT / ncf_encoders_name
 
-        Args:
-            model_dir: 模型文件目录，默认为 app/models/ml/
-            stacking_model_name: Stacking模型文件名
-            feature_columns_name: 特征列文件名
-            torch_model_name: Torch模型文件名
-            encoders_name: 编码器文件名
-        """
-        if model_dir is None:
-            # 默认使用 app/models/ml/ 目录
-            current_dir = Path(__file__).parent.parent.parent
-            model_dir = current_dir / "models" / "ml"
-
-        self.model_dir = Path(model_dir)
-
-        # 设置模型路径
-        self.stacking_model_path = str(self.model_dir / "stacking" / stacking_model_name)
-        self.feature_columns_path = str(self.model_dir / "stacking" / feature_columns_name)
-        self.torch_model_path = str(self.model_dir / "torch" / torch_model_name)
-        self.encoders_path = str(self.model_dir / "torch" / encoders_name)
-
-        # 模型实例
-        self.stacking_model = None
-        self.xgb_model = None
-        self.lgb_model = None
-        self.cat_model = None
-        self.feature_columns = None
-        self.torch_model = None
-        self.user_encoder = None
-        self.movie_encoder = None
         self.device = torch.device("cpu")
+        self._stacking_cache = None
+        self._svd_cache = None
+        self._ncf_cache: dict[Tuple[str, str], dict] = {}
+        self._movie_stats_cache: Dict[int, Dict[str, float]] = {}
 
-        # 模型是否已加载
-        self.models_loaded = False
+    def _read_json(self, path: Path) -> Optional[dict]:
+        if not path.exists():
+            return None
+        with path.open("r", encoding="utf-8") as f:
+            return json.load(f)
 
-    def load_models(self):
-        """加载所有需要的模型"""
-        print("开始加载模型...")
+    def resolve_model_version(self, model_version: Optional[str]) -> str:
+        if model_version and model_version != "active":
+            return model_version
+        active = self._read_json(ACTIVE_MODEL_FILE)
+        if active and active.get("model_id"):
+            return active["model_id"]
+        return settings.recommendations.default_model
 
-        # 验证模型文件是否存在
-        for path, name in [
-            (self.stacking_model_path, "Stacking Ensemble"),
-            (self.feature_columns_path, "特征列"),
-            (self.torch_model_path, "Torch SVD"),
-            (self.encoders_path, "编码器")
-        ]:
-            if not os.path.exists(path):
-                raise FileNotFoundError(f"找不到{name}模型文件: {path}")
+    def _resolve_artifact(self, model_version: Optional[str]) -> dict:
+        version = self.resolve_model_version(model_version)
+        if version in {"ncf_best", "active"}:
+            active = self._read_json(ACTIVE_MODEL_FILE)
+            if active and active.get("model_path"):
+                return {
+                    "kind": "ncf",
+                    "model_id": active.get("model_id", "ncf_best"),
+                    "model_path": active["model_path"],
+                    "encoder_path": active["encoder_path"],
+                    "artifact_dir": active.get("artifact_dir"),
+                }
+            best = self._read_json(BEST_CANDIDATE_FILE)
+            if best:
+                return {
+                    "kind": "ncf",
+                    "model_id": "ncf_best",
+                    "model_path": best["model_path"],
+                    "encoder_path": best["encoder_path"],
+                    "artifact_dir": best.get("artifact_dir"),
+                }
+            version = "ncf"
 
-        # 加载 Stacking Ensemble 模型（使用 joblib）
-        with open(self.stacking_model_path, 'rb') as f:
-            ensemble_dict = joblib.load(f)
+        if version in {"ncf", "ncf_baseline"}:
+            return {
+                "kind": "ncf",
+                "model_id": "ncf",
+                "model_path": str(self.ncf_model_path),
+                "encoder_path": str(self.ncf_encoders_path),
+                "artifact_dir": str(NCF_ARTIFACT_ROOT),
+            }
 
-        self.stacking_model = ensemble_dict['meta_learner']
-        self.xgb_model = ensemble_dict['xgb_model']
-        self.lgb_model = ensemble_dict['lgb_model']
-        self.cat_model = ensemble_dict['cat_model']
-        self.feature_columns = ensemble_dict['feature_cols']
+        if version in {"stacking", "stacking_ensemble_v3"}:
+            return {
+                "kind": "stacking",
+                "model_id": "stacking_ensemble_v3",
+                "model_path": str(self.stacking_model_path),
+                "feature_path": str(self.feature_columns_path),
+            }
 
-        print(f"✓ Stacking Ensemble 模型加载成功")
-        print(f"  - Meta learner: {type(self.stacking_model).__name__}")
-        print(f"  - XGBoost: {type(self.xgb_model).__name__}")
-        print(f"  - LightGBM: {type(self.lgb_model).__name__}")
-        print(f"  - CatBoost: {type(self.cat_model).__name__}")
-        print(f"✓ 特征列加载成功: {len(self.feature_columns)} 个特征")
+        if version == "svd":
+            return {
+                "kind": "svd",
+                "model_id": "svd",
+                "model_path": str(self.torch_model_path),
+                "encoder_path": str(self.encoders_path),
+            }
 
-        # 加载编码器
-        with open(self.encoders_path, 'rb') as f:
+        raise ValueError(f"Unsupported model version: {model_version}")
+
+    def _load_stacking_model(self):
+        if self._stacking_cache is not None:
+            return self._stacking_cache
+        if not self.stacking_model_path.exists():
+            raise FileNotFoundError(f"Stacking model not found: {self.stacking_model_path}")
+        model_data = joblib.load(self.stacking_model_path)
+        if isinstance(model_data, dict):
+            feature_cols = model_data.get("feature_cols")
+            if feature_cols is None and self.feature_columns_path.exists():
+                feature_cols = joblib.load(self.feature_columns_path)
+        else:
+            raise ValueError("Unexpected stacking model format")
+        self._stacking_cache = {"model": model_data, "feature_cols": feature_cols}
+        return self._stacking_cache
+
+    def _load_svd_model(self):
+        if self._svd_cache is not None:
+            return self._svd_cache
+        if not self.torch_model_path.exists() or not self.encoders_path.exists():
+            raise FileNotFoundError(f"SVD files not found: {self.torch_model_path}, {self.encoders_path}")
+        with self.encoders_path.open("rb") as f:
             encoders = pickle.load(f)
-            self.user_encoder = encoders['user_encoder']
-            self.movie_encoder = encoders['movie_encoder']
+        n_users = len(encoders["user_encoder"].classes_)
+        n_items = len(encoders["movie_encoder"].classes_)
+        model = MatrixFactorization(n_users, n_items, emb_size=100)
+        state_dict = torch.load(self.torch_model_path, map_location=self.device)
+        model.load_state_dict(state_dict)
+        model.to(self.device)
+        model.eval()
+        self._svd_cache = {"model": model, "encoders": encoders}
+        return self._svd_cache
 
-        # 加载 Torch 模型
-        n_users = len(self.user_encoder.classes_)
-        n_items = len(self.movie_encoder.classes_)
-        self.torch_model = MatrixFactorization(n_users, n_items, emb_size=100)
-        state_dict = torch.load(self.torch_model_path, map_location=self.device, weights_only=False)
-        self.torch_model.load_state_dict(state_dict)
-        self.torch_model.to(self.device)
-        self.torch_model.eval()
-        print(f"✓ Torch SVD 模型加载成功")
+    def _load_ncf_artifact(self, artifact: dict) -> dict:
+        cache_key = (artifact["model_path"], artifact["encoder_path"])
+        if cache_key in self._ncf_cache:
+            return self._ncf_cache[cache_key]
 
-        print("所有模型加载完成！\n")
-        self.models_loaded = True
+        model_path = Path(artifact["model_path"])
+        encoder_path = Path(artifact["encoder_path"])
+        if not model_path.exists() or not encoder_path.exists():
+            raise FileNotFoundError(f"NCF files not found: {model_path}, {encoder_path}")
 
-    def extract_cf_features(self, user_id: int, movie_ids: List[int]) -> tuple:
-        """提取 CF 嵌入特征"""
-        str_user_id = str(user_id)
-        str_movie_ids = [str(mid) for mid in movie_ids]
+        with encoder_path.open("rb") as f:
+            encoders = pickle.load(f)
+        meta_path = Path(artifact.get("artifact_dir") or model_path.parent) / "NCF_meta.json"
+        meta = self._read_json(meta_path) or {}
+        n_users = len(encoders["user_encoder"].classes_)
+        n_items = len(encoders["movie_encoder"].classes_)
+        model = NCF(
+            n_users,
+            n_items,
+            mf_dim=int(meta.get("mf_dim", 16)),
+            mlp_dims=tuple(meta.get("mlp_dims", [32, 16, 8])),
+            dropout=float(meta.get("dropout", 0.4)),
+        )
+        state_dict = torch.load(model_path, map_location=self.device)
+        model.load_state_dict(state_dict)
+        model.to(self.device)
+        model.eval()
+        payload = {"model": model, "encoders": encoders, "meta": meta, "artifact": artifact}
+        self._ncf_cache[cache_key] = payload
+        return payload
 
-        if str_user_id not in self.user_encoder.classes_:
-            return None, []
+    async def get_popular_movies(self, session: AsyncSession, limit: int = 10) -> List[RecommendationResponse]:
+        stmt = select(Movie).order_by(func.json_extract(Movie.rating, "$.average_rating").desc()).limit(limit)
+        result = await session.execute(stmt)
+        movies = result.scalars().all()
+        return [self._movie_to_response(movie, reason="Popular Recommendation") for movie in movies]
 
-        try:
-            user_idx = self.user_encoder.transform([str_user_id])[0]
-            movie_indices = []
-            valid_movie_ids = []
+    async def get_hot_movies(self, session: AsyncSession, limit: int = 10) -> List[RecommendationResponse]:
+        max_ts = await session.scalar(select(func.max(Rating.timestamp)))
+        if not max_ts:
+            return await self.get_popular_movies(session, limit=limit)
 
-            for str_mid, mid in zip(str_movie_ids, movie_ids):
-                if str_mid in self.movie_encoder.classes_:
-                    movie_indices.append(self.movie_encoder.transform([str_mid])[0])
-                    valid_movie_ids.append(mid)
+        unit = 1000 if max_ts > 10**12 else 1
+        cutoff = max_ts - 7 * 24 * 3600 * unit
+        recent_count = func.count(Rating.id)
+        stmt = (
+            select(Movie, recent_count.label("rating_count"))
+            .join(Rating, Rating.movie_id == Movie.id)
+            .where(Rating.timestamp.is_not(None))
+            .where(Rating.timestamp >= cutoff)
+            .group_by(Movie.id)
+            .order_by(recent_count.desc(), Movie.id.desc())
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        rows = result.all()
+        if not rows:
+            return await self.get_popular_movies(session, limit=limit)
+        return [self._movie_to_response(movie, reason="Hot content") for movie, _count in rows]
 
-            if not movie_indices:
-                return None, []
+    def _movie_to_response(self, movie: Movie, reason: str, predicted_score: float | None = None) -> RecommendationResponse:
+        avg_rating = None
+        if movie.rating and isinstance(movie.rating, dict):
+            avg_rating = movie.rating.get("average_rating")
+        return RecommendationResponse(
+            movie_id=movie.id,
+            title_cn=movie.title_cn,
+            title_en=movie.title_en,
+            poster_image=movie.poster_image,
+            banner_image=movie.banner_image,
+            predicted_score=predicted_score,
+            reason=reason,
+            avg_rating=avg_rating,
+            description=movie.description,
+            release_year=movie.release_year,
+            actors=movie.actors,
+        )
 
-            # 批量获取嵌入
-            user_tensor = torch.tensor([user_idx] * len(movie_indices), dtype=torch.long).to(self.device)
-            movie_tensor = torch.tensor(movie_indices, dtype=torch.long).to(self.device)
+    async def _build_movie_map(self, session: AsyncSession) -> Dict[int, Dict[str, Any]]:
+        stmt = select(Movie)
+        result = await session.execute(stmt)
+        movies = result.scalars().all()
+        movie_map = {}
+        for movie in movies:
+            rating_count = 0
+            if movie.rating and isinstance(movie.rating, dict):
+                rating_count = movie.rating.get("rating_count") or movie.rating.get("total_ratings") or 0
+            movie_map[movie.id] = {
+                "movie": movie,
+                "avg_rating": movie.rating.get("average_rating") if movie.rating and isinstance(movie.rating, dict) else 0,
+                "rating_count": int(rating_count or 0),
+            }
+        return movie_map
 
-            with torch.no_grad():
-                user_emb = self.torch_model.user_emb(user_tensor).cpu().numpy()
-                movie_emb = self.torch_model.item_emb(movie_tensor).cpu().numpy()
+    async def _load_user_watched_ids(self, session: AsyncSession, user_id: int) -> set[int]:
+        stmt = select(Rating.movie_id).where(Rating.user_id == user_id)
+        result = await session.execute(stmt)
+        return {row[0] for row in result.all()}
 
-            # 合并用户和电影嵌入
-            cf_features = np.concatenate([user_emb, movie_emb], axis=1)
-            return cf_features, valid_movie_ids
-
-        except Exception as e:
-            print(f"提取 CF 特征出错: {e}")
-            return None, []
-
-    def build_features(
-        self,
-        user_id: int,
-        movie_id: int,
-        user_stats: Dict,
-        movie_stats: Dict,
-        cf_features: np.ndarray = None,
-    ) -> np.ndarray:
-        """构建特征向量"""
-        features = {}
-
-        # 基础特征
-        features['user_id'] = user_id
-        features['movie_id'] = movie_id
-
-        # 用户统计特征
-        features['user_avg_rating'] = user_stats.get('avg_rating', 0)
-        features['user_rating_count'] = user_stats.get('rating_count', 0)
-        features['user_rating_std'] = user_stats.get('rating_std', 0)
-        features['user_min_rating'] = user_stats.get('min_rating', 1)
-        features['user_max_rating'] = user_stats.get('max_rating', 5)
-
-        # 电影统计特征
-        features['movie_avg_rating'] = movie_stats.get('avg_rating', 0)
-        features['movie_rating_count'] = movie_stats.get('rating_count', 0)
-
-        # CF 嵌入特征
-        if cf_features is not None:
-            for i, val in enumerate(cf_features.flatten()):
-                features[f'cf_emb_{i}'] = val
-
-        # 构建特征向量
-        feature_vector = []
-        for col in self.feature_columns:
-            feature_vector.append(features.get(col, 0))
-
-        return np.array(feature_vector).reshape(1, -1)
-
-    async def get_user_stats(self, session: AsyncSession, user_id: int) -> Dict:
-        """获取用户统计信息"""
+    async def _user_stats(self, session: AsyncSession, user_id: int) -> Dict[str, float]:
         stmt = select(Rating).where(Rating.user_id == user_id)
         result = await session.execute(stmt)
         ratings = result.scalars().all()
-
         if not ratings:
-            return {
-                'avg_rating': 0,
-                'rating_count': 0,
-                'rating_std': 0,
-                'min_rating': 1,
-                'max_rating': 5,
-            }
-
-        rating_values = [r.rating for r in ratings]
+            return {"avg_rating": 0, "rating_count": 0, "rating_std": 0, "min_rating": 1, "max_rating": 5}
+        values = [r.rating for r in ratings]
         return {
-            'avg_rating': float(np.mean(rating_values)),
-            'rating_count': len(rating_values),
-            'rating_std': float(np.std(rating_values)),
-            'min_rating': float(min(rating_values)),
-            'max_rating': float(max(rating_values)),
+            "avg_rating": float(np.mean(values)),
+            "rating_count": len(values),
+            "rating_std": float(np.std(values)),
+            "min_rating": float(min(values)),
+            "max_rating": float(max(values)),
         }
 
-    async def get_movie_stats(self, session: AsyncSession, movie_id: int) -> Dict:
-        """获取电影统计信息"""
+    async def _movie_stats(self, session: AsyncSession, movie_id: int) -> Dict[str, float]:
+        cached = self._movie_stats_cache.get(movie_id)
+        if cached is not None:
+            return cached
         stmt = select(Rating).where(Rating.movie_id == movie_id)
         result = await session.execute(stmt)
         ratings = result.scalars().all()
-
         if not ratings:
-            return {
-                'avg_rating': 0,
-                'rating_count': 0,
-            }
+            payload = {"avg_rating": 0, "rating_count": 0}
+            self._movie_stats_cache[movie_id] = payload
+            return payload
+        values = [r.rating for r in ratings]
+        payload = {"avg_rating": float(np.mean(values)), "rating_count": len(values)}
+        self._movie_stats_cache[movie_id] = payload
+        return payload
 
-        rating_values = [r.rating for r in ratings]
-        return {
-            'avg_rating': float(np.mean(rating_values)),
-            'rating_count': len(rating_values),
-        }
+    def _build_feature_vector(self, feature_cols: List[str], features: Dict[str, float]) -> np.ndarray:
+        return np.array([features.get(col, 0) for col in feature_cols], dtype=float).reshape(1, -1)
+
+    async def _recommend_with_stacking(self, session: AsyncSession, user_id: int, candidate_movies: List[tuple], top_n: int) -> List[dict]:
+        cache = self._load_stacking_model()
+        model = cache["model"]
+        feature_cols = cache["feature_cols"] or []
+
+        watched = await self._load_user_watched_ids(session, user_id)
+        user_stats = await self._user_stats(session, user_id)
+        rows = []
+        ordered_movie_ids = []
+        ordered_movies = []
+        for movie_id, info in candidate_movies:
+            if movie_id in watched:
+                continue
+            ordered_movie_ids.append(movie_id)
+            ordered_movies.append(info["movie"])
+            rows.append(
+                {
+                    "user_id": user_id,
+                    "movie_id": movie_id,
+                    "user_avg_rating": user_stats["avg_rating"],
+                    "user_rating_count": user_stats["rating_count"],
+                    "user_rating_std": user_stats["rating_std"],
+                    "user_min_rating": user_stats["min_rating"],
+                    "user_max_rating": user_stats["max_rating"],
+                    "movie_avg_rating": info.get("avg_rating", 0),
+                    "movie_rating_count": info.get("rating_count", 0),
+                }
+            )
+
+        if not rows:
+            return []
+
+        X = pd.DataFrame(rows)
+        X = X.reindex(columns=feature_cols, fill_value=0)
+        xgb_pred = model["xgb_model"].predict(X)
+        lgb_pred = model["lgb_model"].predict(X)
+        cat_pred = model["cat_model"].predict(X)
+        meta_cols = list(getattr(model["meta_learner"], "feature_names_in_", []))
+        if len(meta_cols) == 3:
+            meta_X = pd.DataFrame(
+                {
+                    meta_cols[0]: xgb_pred,
+                    meta_cols[1]: lgb_pred,
+                    meta_cols[2]: cat_pred,
+                }
+            )
+        else:
+            meta_X = np.column_stack([xgb_pred, lgb_pred, cat_pred])
+        final_scores = model["meta_learner"].predict(meta_X)
+
+        predictions = []
+        for movie_id, movie, score in zip(ordered_movie_ids, ordered_movies, final_scores):
+            predictions.append(
+                {
+                    "user_id": user_id,
+                    "movie_id": movie_id,
+                    "movie": movie,
+                    "predicted_score": float(score),
+                }
+            )
+
+        predictions.sort(key=lambda item: item["predicted_score"], reverse=True)
+        return predictions[:top_n]
+
+    async def _recommend_with_svd(self, session: AsyncSession, user_id: int, candidate_movies: List[tuple], top_n: int) -> List[dict]:
+        cache = self._load_svd_model()
+        model = cache["model"]
+        user_encoder = cache["encoders"]["user_encoder"]
+        movie_encoder = cache["encoders"]["movie_encoder"]
+
+        str_user_id = str(user_id)
+        if str_user_id not in user_encoder.classes_:
+            return []
+
+        user_idx = user_encoder.transform([str_user_id])[0]
+        movie_ids = []
+        movie_indices = []
+        movies = []
+        watched = await self._load_user_watched_ids(session, user_id)
+        for movie_id, info in candidate_movies:
+            if movie_id in watched:
+                continue
+            if str(movie_id) not in movie_encoder.classes_:
+                continue
+            movie_ids.append(movie_id)
+            movie_indices.append(movie_encoder.transform([str(movie_id)])[0])
+            movies.append(info["movie"])
+
+        if not movie_ids:
+            return []
+
+        user_tensor = torch.tensor([user_idx] * len(movie_indices), dtype=torch.long).to(self.device)
+        movie_tensor = torch.tensor(movie_indices, dtype=torch.long).to(self.device)
+        with torch.no_grad():
+            preds = model(user_tensor, movie_tensor).cpu().numpy()
+
+        results = []
+        for movie_id, movie, score in zip(movie_ids, movies, preds):
+            results.append({"user_id": user_id, "movie_id": movie_id, "movie": movie, "predicted_score": float(score)})
+        results.sort(key=lambda item: item["predicted_score"], reverse=True)
+        return results[:top_n]
+
+    async def _recommend_with_ncf(self, session: AsyncSession, user_id: int, candidate_movies: List[tuple], top_n: int, artifact: dict) -> List[dict]:
+        payload = self._load_ncf_artifact(artifact)
+        model = payload["model"]
+        user_encoder = payload["encoders"]["user_encoder"]
+        movie_encoder = payload["encoders"]["movie_encoder"]
+
+        watched = await self._load_user_watched_ids(session, user_id)
+        str_user_id = str(user_id)
+        if str_user_id not in user_encoder.classes_:
+            return []
+
+        user_idx = user_encoder.transform([str_user_id])[0]
+        movie_ids = []
+        movie_indices = []
+        movies = []
+        for movie_id, info in candidate_movies:
+            if movie_id in watched:
+                continue
+            if str(movie_id) not in movie_encoder.classes_:
+                continue
+            movie_ids.append(movie_id)
+            movie_indices.append(movie_encoder.transform([str(movie_id)])[0])
+            movies.append(info["movie"])
+
+        if not movie_ids:
+            return []
+
+        user_tensor = torch.tensor([user_idx] * len(movie_indices), dtype=torch.long).to(self.device)
+        movie_tensor = torch.tensor(movie_indices, dtype=torch.long).to(self.device)
+        with torch.no_grad():
+            preds = model(user_tensor, movie_tensor).cpu().numpy()
+
+        results = []
+        for movie_id, movie, score in zip(movie_ids, movies, preds):
+            results.append({"user_id": user_id, "movie_id": movie_id, "movie": movie, "predicted_score": float(score)})
+        results.sort(key=lambda item: item["predicted_score"], reverse=True)
+        return results[:top_n]
 
     async def generate_recommendations_for_user(
         self,
@@ -244,225 +482,141 @@ class OfflineRecommendationService:
         user_id: int,
         movies: Dict[int, Dict],
         top_n: int = 10,
+        model_version: Optional[str] = None,
+        hot_fill: bool = True,
     ) -> List[Dict]:
-        """为单个用户生成推荐"""
-        print(f"  处理用户 {user_id}...")
+        candidate_movies = [(mid, info) for mid, info in movies.items()]
+        artifact = self._resolve_artifact(model_version)
 
-        # 获取用户已观看的电影
-        stmt_watched = select(Rating.movie_id).where(Rating.user_id == user_id)
-        result_watched = await session.execute(stmt_watched)
-        watched_movies = set(row[0] for row in result_watched.all())
+        if artifact["kind"] == "ncf":
+            predictions = await self._recommend_with_ncf(session, user_id, candidate_movies, top_n, artifact)
+        elif artifact["kind"] == "svd":
+            predictions = await self._recommend_with_svd(session, user_id, candidate_movies, top_n)
+        else:
+            predictions = await self._recommend_with_stacking(session, user_id, candidate_movies, top_n)
 
-        # 获取用户统计
-        user_stats = await self.get_user_stats(session, user_id)
-
-        # 过滤未观看的电影
-        candidate_movies = [
-            (mid, minfo) for mid, minfo in movies.items()
-            if mid not in watched_movies
-        ]
-
-        if not candidate_movies:
-            print(f"    用户 {user_id} 没有候选电影")
-            return []
-
-        # 批量提取 CF 特征
-        movie_ids = [mid for mid, _ in candidate_movies]
-        cf_features, valid_movie_ids = self.extract_cf_features(user_id, movie_ids)
-
-        if cf_features is None:
-            # 用户不在训练集中，返回热门电影
-            print(f"    用户 {user_id} 不在训练集中，使用热门推荐")
-            sorted_movies = sorted(
-                candidate_movies,
-                key=lambda x: x[1]['avg_rating'],
-                reverse=True
-            )[:top_n]
-
+        if not predictions:
+            hot_movies = await self.get_hot_movies(session, limit=top_n)
             return [
-                {
-                    'user_id': user_id,
-                    'movie_id': mid,
-                    'rank': i + 1,
-                    'predicted_score': minfo['avg_rating'],
-                }
-                for i, (mid, minfo) in enumerate(sorted_movies)
+                {"user_id": user_id, "movie_id": rec.movie_id, "rank": idx + 1, "predicted_score": rec.predicted_score or 0.0}
+                for idx, rec in enumerate(hot_movies[:top_n])
             ]
 
-        # 批量预测
-        predictions = []
-
-        # 先获取所有电影的特征
-        movie_stats_cache = {}
-        feature_vectors = []
-        for i, movie_id in enumerate(valid_movie_ids):
-            movie_stats_cache[movie_id] = await self.get_movie_stats(session, movie_id)
-            feature_vector = self.build_features(
-                user_id=user_id,
-                movie_id=movie_id,
-                user_stats=user_stats,
-                movie_stats=movie_stats_cache[movie_id],
-                cf_features=cf_features[i:i+1],
+        results = []
+        used_movie_ids = set()
+        for idx, item in enumerate(predictions[:top_n]):
+            used_movie_ids.add(item["movie_id"])
+            results.append(
+                {
+                    "user_id": user_id,
+                    "movie_id": item["movie_id"],
+                    "predicted_score": float(item["predicted_score"]),
+                }
             )
-            feature_vectors.append(feature_vector[0])
 
-        # 转换为 numpy 数组
-        X = np.array(feature_vectors)
+        if hot_fill and len(results) < top_n:
+            watched = await self._load_user_watched_ids(session, user_id)
+            hot_movies = await self.get_hot_movies(session, limit=top_n * 2)
+            for rec in hot_movies:
+                if len(results) >= top_n:
+                    break
+                if rec.movie_id in used_movie_ids or rec.movie_id in watched:
+                    continue
+                results.append(
+                    {
+                        "user_id": user_id,
+                        "movie_id": rec.movie_id,
+                        "predicted_score": float(rec.predicted_score or 0.0),
+                    }
+                )
+                used_movie_ids.add(rec.movie_id)
 
-        # 获取各个 GBDT 模型的预测
-        xgb_pred = self.xgb_model.predict(X)
-        lgb_pred = self.lgb_model.predict(X)
-        cat_pred = self.cat_model.predict(X)
-
-        # 组合成 meta-learner 的输入 (3 列: xgb_pred, lgb_pred, cat_pred)
-        meta_X = np.column_stack([xgb_pred, lgb_pred, cat_pred])
-
-        # 使用 meta-learner 进行最终预测
-        final_scores = self.stacking_model.predict(meta_X)
-
-        # 构建预测结果
-        for i, movie_id in enumerate(valid_movie_ids):
-            predictions.append({
-                'user_id': user_id,
-                'movie_id': movie_id,
-                'predicted_score': float(final_scores[i]),
-            })
-
-        # 排序并取 Top N
-        predictions.sort(key=lambda x: x['predicted_score'], reverse=True)
-        top_predictions = predictions[:top_n]
-
-        # 添加 rank
-        for i, pred in enumerate(top_predictions):
-            pred['rank'] = i + 1
-
-        print(f"    生成了 {len(top_predictions)} 个推荐")
-        return top_predictions
+        for idx, rec in enumerate(results):
+            rec["rank"] = idx + 1
+        return results[:top_n]
 
     async def save_recommendations(
         self,
         session: AsyncSession,
         recommendations: List[Dict],
-        recommendation_date: date,
+        recommendation_date: datetime,
         model_version: str,
     ):
-        """保存推荐结果到数据库"""
-        from app.models.recommendation import Recommendation
-        from sqlalchemy import delete
-
         if not recommendations:
-            print("没有推荐需要保存")
             return
+        user_ids = sorted({rec["user_id"] for rec in recommendations})
+        await session.execute(Recommendation.__table__.delete().where(Recommendation.user_id.in_(user_ids)))
+        await session.flush()
 
-        # 获取所有用户ID
-        user_ids = list(set(rec['user_id'] for rec in recommendations))
-        print(f"为 {len(user_ids)} 个用户保存推荐...")
-
-        # 删除这些用户的旧推荐
-        delete_stmt = delete(Recommendation).where(Recommendation.user_id.in_(user_ids))
-        delete_result = await session.execute(delete_stmt)
-        print(f"删除了 {delete_result.rowcount} 条旧推荐记录")
-
-        # 批量插入新推荐
-        recommendation_objects = []
-        for rec in recommendations:
-            recommendation_objects.append(Recommendation(
-                user_id=rec['user_id'],
-                movie_id=rec['movie_id'],
-                predicted_score=rec['predicted_score'],
-                reason=f"每日推荐 - {model_version}"
-            ))
-
-        session.add_all(recommendation_objects)
-        await session.commit()
-        print(f"✓ 成功保存了 {len(recommendation_objects)} 条推荐记录到数据库")
-
-    async def run(self, top_n: int = 10, model_version: str = "stacking_ensemble_v3"):
-        """
-        运行离线推荐作业
-
-        Args:
-            top_n: 为每个用户生成的推荐数量
-            model_version: 模型版本标识
-        """
-        print("=" * 60)
-        print("开始离线推荐生成作业")
-        print("=" * 60)
-
-        # 如果模型未加载，先加载
-        if not self.models_loaded:
-            self.load_models()
-
-        async with async_session_factory() as session:
-            # 获取所有用户
-            stmt_users = select(User)
-            result_users = await session.execute(stmt_users)
-            users = result_users.scalars().all()
-            print(f"共 {len(users)} 个用户\n")
-
-            # 获取所有电影
-            stmt_movies = select(Movie)
-            result_movies = await session.execute(stmt_movies)
-            movies = result_movies.scalars().all()
-
-            movies_dict = {
-                movie.id: {
-                    'id': movie.id,
-                    'title_cn': movie.title_cn,
-                    'avg_rating': movie.rating.get('average_rating') if movie.rating else 0,
-                }
-                for movie in movies
-            }
-            print(f"共 {len(movies_dict)} 部电影\n")
-
-            # 为所有用户生成推荐
-            all_recommendations = []
-            for user in users:
-                recommendations = await self.generate_recommendations_for_user(
-                    session=session,
-                    user_id=user.id,
-                    movies=movies_dict,
-                    top_n=top_n,
-                )
-                all_recommendations.extend(recommendations)
-
-            # 保存推荐结果
-            recommendation_date = date.today()
-
-            await self.save_recommendations(
-                session=session,
-                recommendations=all_recommendations,
-                recommendation_date=recommendation_date,
-                model_version=model_version,
+        objects = [
+            Recommendation(
+                user_id=rec["user_id"],
+                movie_id=rec["movie_id"],
+                predicted_score=rec["predicted_score"],
+                reason=f"Offline recommendation - {model_version}",
             )
+            for rec in recommendations
+        ]
+        session.add_all(objects)
+        await session.commit()
 
-        print("\n" + "=" * 60)
-        print("离线推荐生成作业完成！")
-        print(f"总计生成: {len(all_recommendations)} 条推荐")
-        print(f"推荐日期: {recommendation_date}")
-        print(f"模型版本: {model_version}")
-        print("=" * 60)
+    async def run(
+        self,
+        top_n: int = 10,
+        model_version: Optional[str] = None,
+        hot_fill: bool = True,
+        batch_size: int = 1000,
+        progress_every: int = 20,
+        progress_callback=None,
+    ):
+        model_version = self.resolve_model_version(model_version)
+        async with async_session_factory() as session:
+            users = (await session.execute(select(User))).scalars().all()
+            movies = await self._build_movie_map(session)
+            total_users = len(users)
+            processed_users = 0
+            total_recommendations = 0
+
+            if progress_callback:
+                await progress_callback(processed_users, total_users)
+
+            for start in range(0, total_users, batch_size):
+                batch_users = users[start:start + batch_size]
+                batch_recommendations: List[Dict] = []
+                batch_processed = 0
+
+                for user in batch_users:
+                    recs = await self.generate_recommendations_for_user(
+                        session=session,
+                        user_id=user.id,
+                        movies=movies,
+                        top_n=top_n,
+                        model_version=model_version,
+                        hot_fill=hot_fill,
+                    )
+                    batch_recommendations.extend(recs)
+                    batch_processed += 1
+                    processed_users += 1
+                    if progress_callback and (processed_users % progress_every == 0 or processed_users == total_users):
+                        await progress_callback(processed_users, total_users)
+
+                await self.save_recommendations(
+                    session=session,
+                    recommendations=batch_recommendations,
+                    recommendation_date=datetime.utcnow(),
+                    model_version=model_version,
+                )
+
+                total_recommendations += len(batch_recommendations)
 
         return {
-            'total_recommendations': len(all_recommendations),
-            'recommendation_date': str(recommendation_date),
-            'model_version': model_version,
-            'users_count': len(users),
-            'movies_count': len(movies_dict)
+            "total_recommendations": total_recommendations,
+            "model_version": model_version,
+            "users_count": total_users,
+            "movies_count": len(movies),
         }
 
 
-# 便捷函数
-async def generate_offline_recommendations(top_n: int = 10) -> Dict:
-    """
-    便捷函数：生成离线推荐
-
-    Args:
-        top_n: 为每个用户生成的推荐数量
-
-    Returns:
-        包含生成结果统计的字典
-    """
+async def generate_offline_recommendations(top_n: int = 10, model_version: Optional[str] = None) -> Dict:
     service = OfflineRecommendationService()
-    result = await service.run(top_n=top_n)
-    return result
+    return await service.run(top_n=top_n, model_version=model_version)

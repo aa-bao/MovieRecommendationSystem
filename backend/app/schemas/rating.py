@@ -27,6 +27,7 @@ class RatingResponse(BaseModel):
     movie_id: int
     rating: float
     comment: str
+    is_approved: bool = True
     like_count: int
     timestamp: int | None
     movie_title: str | None = Field(None, alias="movie_title")

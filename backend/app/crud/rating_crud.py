@@ -2,7 +2,7 @@
 评分 CRUD 操作。
 """
 from typing import List, Optional, Set
-from sqlalchemy import select, and_, func, desc
+from sqlalchemy import select, and_, func, desc, asc
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -104,6 +104,45 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_movie_public_ratings(
+        self,
+        db: AsyncSession,
+        *,
+        movie_id: int,
+        skip: int = 0,
+        limit: int = 20,
+        with_user: bool = False,
+        rating_filter: Optional[float] = None,
+        sort_by: str = "timestamp",
+        sort_order: str = "desc",
+    ) -> List[Rating]:
+        """
+        获取电影公开可见评分（仅通过审核，分页）。
+        """
+        stmt = select(Rating).where(
+            and_(
+                Rating.movie_id == movie_id,
+                Rating.is_approved.is_(True)
+            )
+        )
+
+        if rating_filter is not None:
+            stmt = stmt.where(Rating.rating == rating_filter)
+
+        if with_user:
+            stmt = stmt.options(selectinload(Rating.user))
+
+        sort_column_map = {
+            "timestamp": Rating.timestamp,
+            "rating": Rating.rating,
+            "like_count": Rating.like_count,
+        }
+        sort_column = sort_column_map.get(sort_by, Rating.timestamp)
+        sort_expr = asc(sort_column) if sort_order.lower() == "asc" else desc(sort_column)
+        stmt = stmt.order_by(sort_expr, desc(Rating.id)).offset(skip).limit(limit)
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
     async def count_user_ratings(self, db: AsyncSession, *, user_id: int) -> int:
         """
         统计用户的评分总数。
@@ -131,6 +170,27 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
             评分总数
         """
         stmt = select(func.count()).where(Rating.movie_id == movie_id)
+        result = await db.execute(stmt)
+        return result.scalar()
+
+    async def count_movie_public_ratings(
+        self,
+        db: AsyncSession,
+        *,
+        movie_id: int,
+        rating_filter: Optional[float] = None,
+    ) -> int:
+        """
+        统计电影公开可见评分总数（仅通过审核）。
+        """
+        stmt = select(func.count()).where(
+            and_(
+                Rating.movie_id == movie_id,
+                Rating.is_approved.is_(True)
+            )
+        )
+        if rating_filter is not None:
+            stmt = stmt.where(Rating.rating == rating_filter)
         result = await db.execute(stmt)
         return result.scalar()
 
@@ -242,6 +302,7 @@ class CRUDRating(CRUDBase[Rating, RatingCreate, RatingUpdate]):
             movie_id=obj_in.movie_id,
             rating=obj_in.rating,
             comment=obj_in.comment or "",
+            is_approved=True,
             timestamp=int(time.time())
         )
         db.add(db_obj)

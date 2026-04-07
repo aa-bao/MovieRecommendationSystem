@@ -112,7 +112,7 @@ export default defineComponent({
     const shortDescription = computed(() => {
       const desc = (props.movie.description || '').trim()
       if (!desc) return ''
-      return desc.length > 8 ? `${desc.slice(0, 8)}…` : desc
+      return desc.length > 30 ? `${desc.slice(0, 30)}…` : desc
     })
 
     const coverImage = computed(() => {

@@ -8,45 +8,28 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app.config import settings
-from app.services.training_service import train_model
+from app.db.base import engine
+from app.db.schema_sync import ensure_rating_approval_schema
 
 # 创建调度器实例
 scheduler = AsyncIOScheduler()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """应用程序生命周期管理器。"""
-    # 启动时预加载推荐模型
-    models_loaded = []
+    """Application lifecycle manager."""
     try:
-        from app.core.recommendation import recommendation_engine
-        await recommendation_engine.initialize()
-        models_loaded.append("SVD")
-    except FileNotFoundError as e:
-        print(f"警告: SVD模型文件未找到: {e}")
+        await ensure_rating_approval_schema(engine)
     except Exception as e:
-        print(f"警告: SVD模型加载失败: {e}")
+        print(f"Schema sync warning: {e}")
 
+    # Preload only one active model to reduce OpenMP runtime conflicts.
     try:
-        from app.core.recommendation import stacking_recommendation_engine
-        await stacking_recommendation_engine.initialize()
-        models_loaded.append("Stacking集成")
-    except FileNotFoundError as e:
-        print(f"警告: Stacking模型文件未找到: {e}")
+        from app.core.recommendation import ModelSelector
+        engine_inst = ModelSelector.get_engine(settings.recommendations.default_model)
+        await engine_inst.initialize()
+        print(f"Default model preloaded: {settings.recommendations.default_model}")
     except Exception as e:
-        print(f"警告: Stacking模型加载失败: {e}")
-
-    # 输出总的加载结果
-    if models_loaded:
-        print(f"所有模型加载完成")
-
-    # 启动定时任务调度器
-    try:
-        scheduler.add_job(train_model, CronTrigger(hour=0, minute=0), id="train_model_daily")
-        scheduler.start()
-        print("定时任务已启动: 每日 00:00 训练模型")
-    except Exception as e:
-        print(f"定时任务调度器启动失败: {e}")
+        print(f"Model preload warning: {e}")
 
     yield
 
@@ -120,9 +103,9 @@ from app.api.v1 import (
     users as v1_users,
     user_behavior as v1_user_behavior,
     admin as v1_admin,
+    recommendation_admin as v1_recommendation_admin,
     comment_likes as v1_comment_likes,
-    banners as v1_banners,
-    recommendation_admin as v1_recommendation_admin
+    banners as v1_banners
 )
 
 # API v1 路由（ 薄层 + 服务层 + CRUD 层）
@@ -133,9 +116,14 @@ app.include_router(v1_recommendations.router, prefix="/api/v1/recommendations", 
 app.include_router(v1_users.router, prefix="/api/v1/users", tags=["用户管理 v1"])
 app.include_router(v1_user_behavior.router, prefix="/api/v1/behavior", tags=["用户行为 v1"])
 app.include_router(v1_admin.router, prefix="/api/v1/admin", tags=["管理员 v1"])
+
+app.include_router(
+    v1_recommendation_admin.router,
+    prefix="/api/v1/admin/recommendation-models",
+    tags=["Recommendation Model Admin v1"],
+)
 app.include_router(v1_comment_likes.router, prefix="/api/v1/comment-likes", tags=["评论点赞 v1"])
 app.include_router(v1_banners.router, prefix="/api/v1/banners", tags=["轮播图 v1"])
-app.include_router(v1_recommendation_admin.router, prefix="/api/v1/admin/recommendations", tags=["推荐管理 v1"])
 
 # 其他路由
 app.include_router(uploads.router, prefix="/api/uploads", tags=["文件上传"])

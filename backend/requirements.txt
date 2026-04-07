@@ -1,43 +1,44 @@
 # pip install -r requirements.txt
 
-# ========== Web Framework ==========
+# ========== Web 框架 ==========
 fastapi
 uvicorn[standard]
 python-multipart
 
-# ========== Database ==========
+# ========== 数据库 ==========
 sqlalchemy[asyncio]
 aiomysql
 pymysql
 alembic
 
-# ========== Data Validation ==========
+# ========== 数据校验 ==========
 pydantic
 pydantic-settings
 
-# ========== Authentication ==========
+# ========== 认证 ==========
 python-jose[cryptography]
 bcrypt
 
-# ========== Machine Learning ==========
+# ========== 机器学习 ==========
 torch
 scikit-learn
+pandas
 joblib
 numpy
 
-# ========== Gradient Boosting ==========
+# ========== 梯度提升 ==========
 xgboost
 lightgbm
 catboost
 
-# ========== Image Processing ==========
+# ========== 图像处理 ==========
 Pillow
 
-# ========== Utilities ==========
+# ========== 工具 ==========
 python-dotenv
 apscheduler
 
-# ========== Testing ==========
+# ========== 测试 ==========
 pytest
 pytest-asyncio
 httpx

@@ -1,16 +1,23 @@
-<template>
+﻿<template>
   <div class="movies-view">
-    <!-- Page Banner -->
-    <div class="page-banner">
+    <div class="cinema-noise"></div>
+    <div class="cinema-vignette"></div>
+
+    <section class="page-banner">
+      <div class="banner-glow"></div>
       <div class="banner-content">
+        <p class="eyebrow">CINEMA ARCHIVE</p>
         <h1 class="page-title">电影大全</h1>
-        <p class="page-subtitle">探索精彩电影世界，发现无限可能</p>
-        
+        <p class="page-subtitle">探索高分经典与当季热门，在暗金影厅中发现下一部想看的电影。</p>
+        <div class="banner-meta">
+          <span class="meta-pill">共 {{ moviesStore.total || 0 }} 部</span>
+          <span class="meta-pill">{{ selectedCategory || '全部类型' }}</span>
+          <span class="meta-pill">评分 ≥ {{ minRating.toFixed(1) }}</span>
+        </div>
       </div>
-    </div>
+    </section>
 
     <div class="container">
-      <!-- Search and Filters -->
       <el-card class="filter-card">
         <div class="filter-header">
           <h3 class="filter-title">搜索与筛选</h3>
@@ -19,8 +26,8 @@
           </div>
         </div>
 
-        <el-row :gutter="24">
-          <el-col :xs="24" :sm="12" :md="8" :lg="7">
+        <el-row :gutter="20" class="filter-grid">
+          <el-col :xs="24" :sm="24" :md="10" :lg="9">
             <div class="search-wrapper">
               <el-input
                 v-model="searchQuery"
@@ -34,61 +41,43 @@
                   <el-icon class="search-icon"><Search /></el-icon>
                 </template>
                 <template #append>
-                  <el-button
-                    type="primary"
-                    @click="handleSearch"
-                    class="search-button"
-                  >
-                    搜索
-                  </el-button>
+                  <el-button type="primary" @click="handleSearch" class="search-button">搜索</el-button>
                 </template>
               </el-input>
             </div>
           </el-col>
 
-          <el-col :xs="24" :sm="12" :md="6" :lg="5">
+          <el-col :xs="24" :sm="12" :md="5" :lg="4">
             <div class="select-wrapper">
               <el-select
                 v-model="selectedCategory"
                 placeholder="选择分类"
                 clearable
                 @change="handleSearch"
-                style="width: 100%"
                 class="category-select"
               >
-                <el-option
-                  v-for="genre in genres"
-                  :key="genre"
-                  :label="genre"
-                  :value="genre"
-                />
+                <el-option v-for="genre in genres" :key="genre" :label="genre" :value="genre" />
               </el-select>
             </div>
           </el-col>
 
-          <el-col :xs="24" :sm="12" :md="6" :lg="5">
+          <el-col :xs="24" :sm="12" :md="5" :lg="4">
             <div class="select-wrapper">
               <el-select
                 v-model="selectedYear"
                 placeholder="选择年代"
                 clearable
                 @change="handleSearch"
-                style="width: 100%"
                 class="year-select"
               >
-                <el-option
-                  v-for="year in years"
-                  :key="year"
-                  :label="year"
-                  :value="year"
-                />
+                <el-option v-for="year in years" :key="year" :label="year" :value="year" />
               </el-select>
             </div>
           </el-col>
 
-          <el-col :xs="24" :sm="12" :md="6" :lg="7">
+          <el-col :xs="24" :sm="24" :md="4" :lg="7">
             <div class="rating-filter">
-              <span class="label">最低评分:</span>
+              <span class="label">最低评分</span>
               <el-slider
                 v-model="minRating"
                 :min="0"
@@ -103,13 +92,10 @@
         </el-row>
       </el-card>
 
-      <!-- Movie Grid -->
-      <MovieGrid
-        :movies="moviesStore.movies"
-        :loading="moviesStore.loading"
-      />
+      <div class="grid-shell">
+        <MovieGrid :movies="moviesStore.movies" :loading="moviesStore.loading" />
+      </div>
 
-      <!-- Pagination -->
       <el-pagination
         v-if="moviesStore.totalPages > 1"
         v-model:current-page="moviesStore.currentPage"
@@ -147,33 +133,18 @@ const years = ref([
 ])
 
 onMounted(() => {
-  // Check if genre is in query params
   if (route.query.genre) {
     selectedCategory.value = route.query.genre
   }
-
   fetchMovies()
 })
 
 const fetchMovies = async () => {
   const params = {}
-
-  if (searchQuery.value) {
-    params.search = searchQuery.value
-  }
-
-  if (selectedCategory.value) {
-    params.category = selectedCategory.value
-  }
-
-  if (selectedYear.value) {
-    params.year = selectedYear.value
-  }
-
-  if (minRating.value > 0) {
-    params.min_rating = minRating.value
-  }
-
+  if (searchQuery.value) params.search = searchQuery.value
+  if (selectedCategory.value) params.category = selectedCategory.value
+  if (selectedYear.value) params.year = selectedYear.value
+  if (minRating.value > 0) params.min_rating = minRating.value
   await moviesStore.fetchMovies(params)
 }
 
@@ -187,12 +158,6 @@ const handlePageChange = (page) => {
   fetchMovies()
 }
 
-const selectCategory = (category) => {
-  selectedCategory.value = category
-  handleSearch()
-}
-
-// Watch for route query changes
 watch(() => route.query.category, (newCategory) => {
   if (newCategory) {
     selectedCategory.value = newCategory
@@ -204,369 +169,258 @@ watch(() => route.query.category, (newCategory) => {
 <style scoped>
 .movies-view {
   min-height: calc(100vh - 80px);
-  background: var(--cinema-black);
-  padding-top: 80px; /* 为导航栏留出空间 */
-}
-
-/* ==================== 页面横幅 ==================== */
-.page-banner {
-  background: linear-gradient(135deg, var(--cinema-black) 0%, var(--cinema-dark) 50%, var(--cinema-gray) 100%);
-  padding: var(--space-4xl) var(--space-xl);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(212, 175, 55, 0.12), transparent 60%),
+    radial-gradient(1000px 500px at 90% -20%, rgba(255, 225, 130, 0.08), transparent 55%),
+    linear-gradient(180deg, #0f0f0f 0%, #121212 34%, #101010 100%);
+  padding-top: 80px;
   position: relative;
   overflow: hidden;
 }
 
-.page-banner::before {
-  content: '';
+.cinema-noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: radial-gradient(circle at 1px 1px, #fff 1px, transparent 0);
+  background-size: 3px 3px;
+  z-index: 0;
+}
+
+.cinema-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, transparent 45%, rgba(0, 0, 0, 0.55) 100%);
+  z-index: 0;
+}
+
+.page-banner {
+  position: relative;
+  padding: clamp(2.2rem, 4vw, 4rem) var(--space-xl);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+  backdrop-filter: blur(2px);
+  z-index: 1;
+}
+
+.banner-glow {
   position: absolute;
-  top: -50%;
-  right: -20%;
-  width: 80%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.1) 0%, transparent 70%);
-  transform: rotate(30deg);
+  inset: 0;
+  background: linear-gradient(100deg, rgba(212, 175, 55, 0.08), transparent 40%, rgba(212, 175, 55, 0.06));
+  pointer-events: none;
 }
 
 .banner-content {
-  max-width: 1600px;
+  max-width: 1520px;
   margin: 0 auto;
-  position: relative;
-  z-index: 2;
   text-align: center;
+  position: relative;
+}
+
+.eyebrow {
+  margin: 0;
+  letter-spacing: 0.22em;
+  font-size: 12px;
+  color: rgba(255, 226, 150, 0.76);
 }
 
 .page-title {
+  margin: 8px 0 10px;
   font-family: var(--font-display);
-  font-size: var(--text-5xl);
+  font-size: clamp(2rem, 4.8vw, 3.8rem);
   font-weight: 700;
-  background: var(--gradient-gold);
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff3c1 0%, #d4af37 36%, #9a7921 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin-bottom: var(--space-md);
-  letter-spacing: 2px;
-  text-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+  text-shadow: 0 8px 30px rgba(212, 175, 55, 0.28);
 }
 
 .page-subtitle {
-  font-family: var(--font-accent);
-  font-size: var(--text-xl);
+  margin: 0 auto;
+  max-width: 720px;
   color: var(--text-secondary);
-  margin-bottom: var(--space-xl);
-  font-style: italic;
+  font-size: clamp(14px, 1.6vw, 18px);
+  line-height: 1.7;
 }
 
-.banner-decoration {
-  width: 120px;
-  height: 3px;
-  background: var(--gradient-gold);
-  margin: 0 auto;
-  border-radius: var(--radius-full);
-  box-shadow: var(--glow-gold);
+.banner-meta {
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.meta-pill {
+  font-size: 12px;
+  color: #e9d9a5;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(26, 26, 26, 0.74);
+  padding: 6px 12px;
+  border-radius: 999px;
 }
 
 .container {
-  max-width: 1600px;
+  max-width: 1520px;
   margin: 0 auto;
-  padding: var(--space-4xl) var(--space-xl);
+  padding: var(--space-3xl) var(--space-xl) var(--space-4xl);
+  position: relative;
+  z-index: 1;
 }
 
-/* ==================== 筛选卡片 ==================== */
 .filter-card {
   margin-bottom: var(--space-3xl);
-  border: 1px solid var(--cinema-silver);
-  background: var(--cinema-gray);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  position: relative;
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  background: linear-gradient(180deg, rgba(28, 28, 28, 0.95), rgba(20, 20, 20, 0.96));
+  border-radius: 16px;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 240, 198, 0.04);
   overflow: hidden;
-  transform-style: preserve-3d;
-  transition: all var(--transition-smooth);
-}
-
-.filter-card:hover {
-  border-color: var(--gold-primary);
-  box-shadow: var(--shadow-card-hover), 0 0 20px rgba(212, 175, 55, 0.2);
 }
 
 .filter-card::before {
   content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  display: block;
   height: 3px;
-  background: var(--gradient-gold);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+  background: linear-gradient(90deg, #7a5a19, #d4af37, #f5d57b, #d4af37, #7a5a19);
+}
+
+.filter-card :deep(.el-card__body) {
+  padding: clamp(14px, 2.3vw, 22px);
 }
 
 .filter-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-lg);
-  padding: 0 var(--space-sm);
+  margin-bottom: 12px;
 }
 
 .filter-title {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--gradient-gold);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  letter-spacing: 1px;
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  color: #f0d88d;
 }
 
 .filter-icon {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(212, 175, 55, 0.1);
-  border: 1px solid rgba(212, 175, 55, 0.2);
-  border-radius: 50%;
-  color: var(--gold-primary);
-  transition: all var(--transition-base);
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  display: grid;
+  place-items: center;
+  color: #d4af37;
+  background: rgba(212, 175, 55, 0.08);
 }
 
-.filter-card:hover .filter-icon {
-  background: rgba(212, 175, 55, 0.2);
-  border-color: var(--gold-primary);
-  transform: scale(1.1);
-  box-shadow: 0 0 15px rgba(212, 175, 55, 0.4);
-}
-
-.filter-card :deep(.el-card__body) {
-  padding: var(--space-xl);
-}
-
-/* ==================== 搜索输入框 ==================== */
-.search-wrapper {
-  position: relative;
-}
-
-.search-input {
-  position: relative;
-  border-radius: var(--radius-md);
-}
-
-.search-icon {
-  color: var(--gold-muted);
-  transition: all var(--transition-base);
-  font-size: 18px;
-}
-
-.search-input:focus-within .search-icon {
-  color: var(--gold-primary);
-  transform: scale(1.1);
+.filter-grid {
+  row-gap: 14px;
 }
 
 .search-button {
-  background: var(--gradient-gold) !important;
   border: none !important;
-  color: var(--cinema-black) !important;
-  font-weight: 600 !important;
-  border-radius: 0 var(--radius-md) var(--radius-md) 0 !important;
-  padding: 0 var(--space-lg) !important;
-  transition: all var(--transition-base);
+  background: linear-gradient(180deg, #f4d579 0%, #d4af37 70%, #b38925 100%) !important;
+  color: #161616 !important;
+  font-weight: 700 !important;
 }
 
 .search-button:hover {
-  transform: scale(1.05);
-  box-shadow: 0 0 15px rgba(212, 175, 55, 0.4);
+  filter: brightness(1.04);
 }
 
-/* ==================== 分类选择器 ==================== */
-.select-wrapper {
-  position: relative;
-}
-
-.category-select,
-.year-select {
-  position: relative;
-  border-radius: var(--radius-md);
-}
-
-.select-wrapper :deep(.el-select) {
-  transition: all var(--transition-base);
-}
-
-.select-wrapper :deep(.el-select:hover) {
-  --el-select-border-color: var(--gold-muted);
-}
-
-.select-wrapper :deep(.el-select:focus-within) {
-  --el-select-border-color: var(--gold-primary);
-  --el-select-input-focus-border-color: var(--gold-primary);
-}
-
-/* ==================== 评分筛选 ==================== */
 .rating-filter {
+  height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
 .rating-filter .label {
   white-space: nowrap;
-  font-size: var(--text-sm);
   color: var(--text-secondary);
-  font-weight: 500;
+  font-size: 13px;
 }
 
-:deep(.el-slider__runway) {
-  background: var(--cinema-dark) !important;
+.grid-shell {
+  padding: 4px;
+  border-radius: 14px;
 }
 
-:deep(.el-slider__bar) {
-  background: var(--gradient-gold) !important;
-}
-
-:deep(.el-slider__button) {
-  border: 2px solid var(--gold-primary) !important;
-  background: var(--cinema-gray) !important;
-}
-
-:deep(.el-slider__button:hover) {
-  box-shadow: var(--glow-gold) !important;
-}
-
-
-/* ==================== 分页器 ==================== */
 .pagination {
   margin-top: var(--space-3xl);
   display: flex;
   justify-content: center;
 }
 
-:deep(.el-pagination) {
-  --el-pagination-button-disabled-bg-color: var(--cinema-dark);
-  --el-pagination-button-bg-color: var(--cinema-gray);
-  --el-pagination-text-color: var(--text-secondary);
-  --el-pagination-button-color: var(--text-primary);
+:deep(.el-input__wrapper),
+:deep(.el-select .el-input__wrapper) {
+  background: #171717 !important;
+  border: 1px solid rgba(212, 175, 55, 0.2) !important;
+  box-shadow: none !important;
 }
 
-:deep(.el-pagination button) {
-  background: var(--cinema-gray) !important;
-  color: var(--text-primary) !important;
-  border: 1px solid var(--cinema-silver) !important;
+:deep(.el-input__wrapper:hover),
+:deep(.el-select .el-input__wrapper:hover) {
+  border-color: rgba(212, 175, 55, 0.42) !important;
 }
 
-:deep(.el-pagination button:hover) {
-  color: var(--gold-primary) !important;
-  border-color: var(--gold-primary) !important;
+:deep(.el-input__wrapper.is-focus),
+:deep(.el-select .el-input__wrapper.is-focus) {
+  border-color: #d4af37 !important;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.22) !important;
 }
 
+:deep(.el-slider__runway) {
+  background: #252525 !important;
+}
+
+:deep(.el-slider__bar) {
+  background: linear-gradient(90deg, #9f7a24, #d4af37, #f3d57d) !important;
+}
+
+:deep(.el-slider__button) {
+  border-color: #d4af37 !important;
+  background: #171717 !important;
+}
+
+:deep(.el-pagination button),
 :deep(.el-pager li) {
-  background: var(--cinema-gray) !important;
+  background: #1a1a1a !important;
   color: var(--text-primary) !important;
-  border: 1px solid var(--cinema-silver) !important;
-  margin: 0 var(--space-xs);
-  border-radius: var(--radius-md);
-}
-
-:deep(.el-pager li:hover) {
-  color: var(--gold-primary) !important;
-  border-color: var(--gold-primary) !important;
+  border: 1px solid rgba(212, 175, 55, 0.18) !important;
 }
 
 :deep(.el-pager li.is-active) {
-  background: var(--gradient-gold) !important;
-  color: var(--cinema-black) !important;
+  background: linear-gradient(180deg, #f4d579 0%, #d4af37 75%, #b38925 100%) !important;
+  color: #151515 !important;
   border-color: transparent !important;
-  font-weight: 600;
 }
 
-/* ==================== 输入框和选择器 ==================== */
-:deep(.el-input__wrapper) {
-  background: var(--cinema-dark) !important;
-  border: 1px solid var(--cinema-silver) !important;
-}
-
-:deep(.el-input__wrapper:hover) {
-  border-color: var(--gold-muted) !important;
-}
-
-:deep(.el-input__wrapper.is-focus) {
-  border-color: var(--gold-primary) !important;
-  box-shadow: var(--glow-gold) !important;
-}
-
-:deep(.el-select .el-input__wrapper) {
-  background: var(--cinema-dark) !important;
-}
-
-:deep(.el-select-dropdown__item) {
-  color: var(--text-primary) !important;
-}
-
-:deep(.el-select-dropdown__item.selected) {
-  color: var(--gold-primary) !important;
-  font-weight: 600;
-}
-
-/* ==================== 响应式 ==================== */
-@media (max-width: 1200px) {
-  .page-title {
-    font-size: var(--text-4xl);
-  }
-
+@media (max-width: 992px) {
   .container {
-    padding: var(--space-3xl) var(--space-lg);
-  }
-}
-
-@media (max-width: 768px) {
-  .page-banner {
-    padding: var(--space-3xl) var(--space-md);
-  }
-
-  .page-title {
-    font-size: var(--text-3xl);
-  }
-
-  .page-subtitle {
-    font-size: var(--text-base);
-  }
-
-  .container {
-    padding: var(--space-2xl) var(--space-md);
-  }
-
-  .filter-card :deep(.el-card__body) {
-    padding: var(--space-lg);
+    padding: var(--space-2xl) var(--space-md) var(--space-3xl);
   }
 
   .rating-filter {
     flex-direction: column;
     align-items: flex-start;
   }
-
-  .category-nav {
-    gap: var(--space-sm);
-  }
-
-  .category-tag {
-    padding: var(--space-xs) var(--space-md);
-    font-size: var(--text-xs);
-  }
 }
 
-@media (max-width: 480px) {
-  .page-title {
-    font-size: var(--text-2xl);
+@media (max-width: 768px) {
+  .page-banner {
+    padding: 2rem var(--space-md);
   }
 
-  .banner-decoration {
-    width: 80px;
+  .banner-meta {
+    justify-content: flex-start;
   }
 
-  .filter-card :deep(.el-card__body) {
-    padding: var(--space-md);
+  .banner-content {
+    text-align: left;
   }
 }
 </style>

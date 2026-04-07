@@ -1,7 +1,7 @@
 """
 评分 ORM 模型。
 """
-from sqlalchemy import Integer, Float, String, Text, BigInteger, ForeignKey
+from sqlalchemy import Integer, Float, String, Text, BigInteger, ForeignKey, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -27,6 +27,7 @@ class Rating(Base):
     )
     rating: Mapped[float] = mapped_column(Float, nullable=False)
     comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    is_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
     like_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     timestamp: Mapped[int] = mapped_column(BigInteger, nullable=True)
 

@@ -1,185 +1,179 @@
-"""
-推荐任务管理服务。
-处理推荐任务的创建、执行、状态跟踪。
-"""
-import asyncio
-from typing import Dict, Any, Optional
-from enum import Enum
-from datetime import datetime
-from pydantic import BaseModel
+from __future__ import annotations
 
-from app.core.recommendation import ModelSelector
-from app.services.recommendation.offline_recommendation import OfflineRecommendationService
-from app.db.session import async_session_factory
-from app.models.recommendation_task import RecommendationTask as DBRecommendationTask, TaskStatus
+import asyncio
+import uuid
+from datetime import datetime
+from typing import Any, Dict, Optional
+
 from sqlalchemy import select, update
 
-
-class RecommendationTask(BaseModel):
-    """推荐任务模型"""
-    task_id: str
-    model_type: str
-    status: str = "pending"
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
-    progress: int = 0
-    total_users: int = 0
-    processed_users: int = 0
-    error_message: Optional[str] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-
-    @classmethod
-    def from_db(cls, db_task: DBRecommendationTask):
-        """从数据库模型转换为 Pydantic 模型"""
-        return cls(
-            task_id=db_task.task_id,
-            model_type=db_task.model_type,
-            status=db_task.status.value.lower(),  # 转换为小写
-            start_time=db_task.start_time,
-            end_time=db_task.end_time,
-            progress=db_task.progress,
-            total_users=db_task.total_users,
-            processed_users=db_task.processed_users,
-            error_message=db_task.error_message,
-            created_at=db_task.created_at,
-            updated_at=db_task.updated_at
-        )
+from app.db.session import async_session_factory
+from app.models.recommendation_task import RecommendationTask as DBRecommendationTask, TaskStatus
+from app.services.recommendation.offline_recommendation import OfflineRecommendationService
 
 
 class RecommendationTaskService:
-    """推荐任务管理服务"""
-
     def __init__(self):
-        self.current_task_id: str = None
+        self.current_task_id: Optional[str] = None
         self.offline_service = OfflineRecommendationService()
 
-    async def create_task(self, model_type: str = None) -> str:
-        """创建新的推荐任务"""
-        task_id = f"rec_task_{datetime.now().timestamp()}"
-
-        if model_type is None:
-            from app.config import settings
-            model_type = settings.recommendations.default_model
-
-        # 保存到数据库
+    async def create_task(self, model_type: str) -> str:
+        task_id = f"rec_task_{uuid.uuid4().hex[:12]}"
         async with async_session_factory() as session:
-            db_task = DBRecommendationTask(
-                task_id=task_id,
-                model_type=model_type,
-                status=TaskStatus.PENDING,
-                start_time=datetime.now()
+            session.add(
+                DBRecommendationTask(
+                    task_id=task_id,
+                    model_type=model_type,
+                    status=TaskStatus.PENDING,
+                    start_time=datetime.utcnow(),
+                    progress=0,
+                    total_users=0,
+                    processed_users=0,
+                )
             )
-            session.add(db_task)
             await session.commit()
-            await session.refresh(db_task)
-
         return task_id
 
-    async def run_task(self, task_id: str) -> None:
-        """执行推荐任务"""
-        # 从数据库获取任务
+    async def trigger_task(self, model_type: str, top_n: int = 10, hot_fill: bool = True) -> str:
+        task_id = await self.create_task(model_type)
+        asyncio.create_task(self.run_task(task_id, top_n=top_n, model_version=model_type, hot_fill=hot_fill))
+        return task_id
+
+    async def run_task(self, task_id: str, top_n: int = 10, model_version: Optional[str] = None, hot_fill: bool = True) -> None:
         async with async_session_factory() as session:
-            result = await session.execute(
-                select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id)
-            )
+            result = await session.execute(select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id))
             db_task = result.scalar_one_or_none()
-
             if db_task is None:
-                raise ValueError(f"任务 {task_id} 不存在")
-
-            # 更新任务状态为运行中
+                raise ValueError(f"Task {task_id} not found")
             db_task.status = TaskStatus.RUNNING
+            db_task.start_time = db_task.start_time or datetime.utcnow()
+            db_task.updated_at = datetime.utcnow()
             self.current_task_id = task_id
             await session.commit()
-            await session.refresh(db_task)
 
         try:
-            # 执行离线推荐
-            result = await self.offline_service.run(
-                top_n=10,
-                model_version=db_task.model_type
-            )
+            async def _progress_cb(processed: int, total: int):
+                if total > 0:
+                    raw = int((processed / total) * 100)
+                    progress = 100 if processed >= total else (1 if processed > 0 and raw == 0 else raw)
+                else:
+                    progress = 0
+                async with async_session_factory() as session:
+                    await session.execute(
+                        update(DBRecommendationTask)
+                        .where(DBRecommendationTask.task_id == task_id)
+                        .values(
+                            status=TaskStatus.RUNNING,
+                            progress=progress,
+                            total_users=total,
+                            processed_users=processed,
+                            updated_at=datetime.utcnow(),
+                        )
+                    )
+                    await session.commit()
 
-            # 更新任务状态为完成
+            result = await self.offline_service.run(
+                top_n=top_n,
+                model_version=model_version or db_task.model_type,
+                hot_fill=hot_fill,
+                batch_size=200,
+                progress_every=10,
+                progress_callback=_progress_cb,
+            )
             async with async_session_factory() as session:
                 await session.execute(
                     update(DBRecommendationTask)
                     .where(DBRecommendationTask.task_id == task_id)
                     .values(
                         status=TaskStatus.COMPLETED,
-                        end_time=datetime.now(),
+                        end_time=datetime.utcnow(),
                         progress=100,
-                        total_users=result.get('users_count', 0),
-                        processed_users=result.get('users_count', 0)
+                        total_users=int(result.get("users_count", 0)),
+                        processed_users=int(result.get("users_count", 0)),
+                        error_message=None,
+                        updated_at=datetime.utcnow(),
                     )
                 )
                 await session.commit()
-
-        except Exception as e:
-            # 更新任务状态为失败
+        except Exception as exc:
             async with async_session_factory() as session:
                 await session.execute(
                     update(DBRecommendationTask)
                     .where(DBRecommendationTask.task_id == task_id)
                     .values(
                         status=TaskStatus.FAILED,
-                        error_message=str(e),
-                        end_time=datetime.now()
+                        end_time=datetime.utcnow(),
+                        error_message=str(exc),
+                        updated_at=datetime.utcnow(),
                     )
                 )
                 await session.commit()
-
+            # Avoid unhandled task exception noise in fire-and-forget background tasks.
+            print(f"[RecommendationTaskService] task {task_id} failed: {exc}")
         finally:
             self.current_task_id = None
 
     async def get_task_status(self, task_id: str) -> Dict[str, Any]:
-        """获取任务状态"""
         async with async_session_factory() as session:
-            result = await session.execute(
-                select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id)
-            )
+            result = await session.execute(select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id))
             db_task = result.scalar_one_or_none()
-
             if db_task is None:
-                raise ValueError(f"任务 {task_id} 不存在")
+                raise ValueError(f"Task {task_id} not found")
+            return {
+                "task_id": db_task.task_id,
+                "model_type": db_task.model_type,
+                "status": db_task.status.value.lower(),
+                "start_time": db_task.start_time.isoformat() if db_task.start_time else None,
+                "end_time": db_task.end_time.isoformat() if db_task.end_time else None,
+                "progress": db_task.progress,
+                "total_users": db_task.total_users,
+                "processed_users": db_task.processed_users,
+                "error_message": db_task.error_message,
+                "created_at": db_task.created_at.isoformat() if db_task.created_at else None,
+                "updated_at": db_task.updated_at.isoformat() if db_task.updated_at else None,
+            }
 
-            return RecommendationTask.from_db(db_task).model_dump()
-
-    async def get_current_task(self) -> Dict[str, Any]:
-        """获取当前运行的任务"""
+    async def get_current_task(self) -> Optional[Dict[str, Any]]:
         async with async_session_factory() as session:
             result = await session.execute(
                 select(DBRecommendationTask)
-                .where(DBRecommendationTask.status == TaskStatus.RUNNING)
+                .where(
+                    DBRecommendationTask.status == TaskStatus.RUNNING,
+                    DBRecommendationTask.task_id.like("rec_task_%"),
+                )
                 .order_by(DBRecommendationTask.start_time.desc())
             )
             db_task = result.scalar_one_or_none()
-
-            if db_task:
-                return RecommendationTask.from_db(db_task).model_dump()
-            return None
+            if not db_task:
+                return None
+            return await self.get_task_status(db_task.task_id)
 
     async def list_tasks(self, limit: int = 10) -> Dict[str, Any]:
-        """列出任务历史"""
         async with async_session_factory() as session:
-            # 获取总数量
-            count_result = await session.execute(
-                select(DBRecommendationTask)
-            )
-            total = len(count_result.scalars().all())
-
-            # 获取任务列表
+            total = (await session.execute(select(DBRecommendationTask))).scalars().all()
             result = await session.execute(
-                select(DBRecommendationTask)
-                .order_by(DBRecommendationTask.start_time.desc())
-                .limit(limit)
+                select(DBRecommendationTask).order_by(DBRecommendationTask.start_time.desc()).limit(limit)
             )
-            db_tasks = result.scalars().all()
-
-            tasks = [RecommendationTask.from_db(task).model_dump() for task in db_tasks]
-
+            tasks = result.scalars().all()
             return {
-                "total": total,
-                "tasks": tasks
+                "total": len(total),
+                "tasks": [
+                    {
+                        "task_id": task.task_id,
+                        "model_type": task.model_type,
+                        "status": task.status.value.lower(),
+                        "start_time": task.start_time.isoformat() if task.start_time else None,
+                        "end_time": task.end_time.isoformat() if task.end_time else None,
+                        "progress": task.progress,
+                        "total_users": task.total_users,
+                        "processed_users": task.processed_users,
+                        "error_message": task.error_message,
+                        "created_at": task.created_at.isoformat() if task.created_at else None,
+                        "updated_at": task.updated_at.isoformat() if task.updated_at else None,
+                    }
+                    for task in tasks
+                ],
             }
+
+
+recommendation_task_service = RecommendationTaskService()

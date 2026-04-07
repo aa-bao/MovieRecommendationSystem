@@ -183,7 +183,19 @@
 
       <!-- 评论区 -->
       <div class="section-card comments-section">
-        <h2 class="section-title">短评 ({{ comments.length }})</h2>
+        <div class="comments-toolbar">
+          <h2 class="section-title">短评 ({{ commentsPagination.total }})</h2>
+          <div class="comments-filters">
+            <el-select v-model="commentsQuery.rating_filter" placeholder="评分筛选" clearable @change="handleCommentsFilterChange">
+              <el-option v-for="score in [5, 4, 3, 2, 1]" :key="score" :label="`${score}分`" :value="score" />
+            </el-select>
+            <el-select v-model="commentsQuery.sort_by" @change="handleCommentsFilterChange">
+              <el-option label="最新发布" value="timestamp" />
+              <el-option label="评分优先" value="rating" />
+              <el-option label="点赞优先" value="like_count" />
+            </el-select>
+          </div>
+        </div>
         <!-- 评论列表 -->
         <div class="comments-list" v-if="comments.length > 0">
           <div class="comment-item" v-for="comment in comments" :key="comment.id">
@@ -221,6 +233,15 @@
         <!-- 暂无评论 -->
         <div class="no-comments" v-else>
           <el-empty description="暂无评论，快来抢沙发吧！" />
+        </div>
+        <div class="comments-pagination" v-if="commentsPagination.total > commentsPagination.page_size">
+          <el-pagination
+            v-model:current-page="commentsPagination.page"
+            :page-size="commentsPagination.page_size"
+            layout="prev, pager, next"
+            :total="commentsPagination.total"
+            @current-change="handleCommentsPageChange"
+          />
         </div>
       </div>
 
@@ -320,6 +341,15 @@ const isFavorited = ref(false)
 const showCommentDialog = ref(false)
 const submittingComment = ref(false)
 const comments = ref([])
+const commentsPagination = ref({
+  page: 1,
+  page_size: 15,
+  total: 0
+})
+const commentsQuery = ref({
+  rating_filter: null,
+  sort_by: 'timestamp'
+})
 const commentForm = ref({
   status: 'watched',
   rating: 0,
@@ -380,22 +410,45 @@ const handleStarClick = async (stars) => {
     userRating.value = stars
     isRated.value = true // 保持isRated为true，以便在界面上显示评分状态
     // 刷新评论列表，显示新的评分
-    await fetchComments(movie.value.id)
+    await fetchComments(movie.value.id, true)
   } catch (error) {
     ElMessage.error('评分失败')
   }
 }
 
 // 获取电影评论列表
-const fetchComments = async (movieId) => {
+const fetchComments = async (movieId, resetPage = false) => {
+  if (resetPage) {
+    commentsPagination.value.page = 1
+  }
   try {
-    const response = await ratingsApi.getMovieRatings(movieId, { page: 1, page_size: 50 })
+    const params = {
+      page: commentsPagination.value.page,
+      page_size: commentsPagination.value.page_size,
+      sort_by: commentsQuery.value.sort_by,
+      sort_order: 'desc'
+    }
+    if (commentsQuery.value.rating_filter) {
+      params.rating_filter = commentsQuery.value.rating_filter
+    }
+    const response = await ratingsApi.getMovieRatings(movieId, params)
     if (response.data) {
       comments.value = response.data.items || []
+      commentsPagination.value.total = response.data.total || 0
     }
   } catch (error) {
     console.error('Failed to fetch comments:', error)
   }
+}
+
+const handleCommentsFilterChange = async () => {
+  if (!movie.value?.id) return
+  await fetchComments(movie.value.id, true)
+}
+
+const handleCommentsPageChange = async () => {
+  if (!movie.value?.id) return
+  await fetchComments(movie.value.id)
 }
 
 // 格式化评论时间
@@ -466,7 +519,7 @@ const handleSubmitComment = async () => {
     isRated.value = true
 
     // 刷新评论列表
-    await fetchComments(movie.value.id)
+    await fetchComments(movie.value.id, true)
   } catch (error) {
     ElMessage.error('评论失败')
     console.error('Failed to submit comment:', error)
@@ -624,10 +677,10 @@ const handleFavorite = async () => {
 
 // 平台类型到Element Plus按钮类型的映射
 const platformTypes = {
-  tencent: 'info',    // 腾讯视频 - 蓝色
-  iqiyi: 'warning',   // 爱奇艺 - 橙色
-  mangotv: 'success', // 芒果TV - 绿色
-  youku: 'primary'    // 优酷视频 - 红色
+  tencent: '',    // 腾讯视频 - 默认色
+  iqiyi: '',   // 爱奇艺
+  mangotv: '', // 芒果TV
+  youku: ''    // 优酷视频
 }
 
 // 平台名称映射
@@ -1036,6 +1089,30 @@ const openVideoLink = (url) => {
   margin-bottom: var(--space-2xl);
 }
 
+.comments-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.comments-toolbar .section-title {
+  margin-bottom: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.comments-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.comments-filters :deep(.el-select) {
+  width: 140px;
+}
+
 .comments-list {
   display: flex;
   flex-direction: column;
@@ -1116,6 +1193,12 @@ const openVideoLink = (url) => {
 .no-comments {
   text-align: center;
   padding: var(--space-2xl) 0;
+}
+
+.comments-pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-xl);
 }
 
 /* 评论弹窗 */
@@ -1228,6 +1311,21 @@ const openVideoLink = (url) => {
 
   .movie-cover {
     width: 200px;
+  }
+
+  .comments-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .comments-filters {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .comments-filters :deep(.el-select) {
+    width: calc(50% - 4px);
+    min-width: 140px;
   }
 
   .info-label {

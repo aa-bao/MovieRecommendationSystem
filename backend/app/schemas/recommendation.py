@@ -14,7 +14,7 @@ class RecommendationResponse(BaseModel):
     banner_image: str | None = Field(None, description="Banner image URL")
     predicted_score: float | None = Field(None, description="Predicted score")
     reason: str | None = Field(None, description="Recommendation reason")
-    avg_rating: float = Field(..., description="Actual average rating")
+    avg_rating: float | None = Field(None, description="Actual average rating")
     description: str | None = Field(None, description="Movie description")
     release_year: int | None = Field(None, description="Release year")
     actors: str | None = Field(None, description="Actors")

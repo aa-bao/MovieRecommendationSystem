@@ -75,8 +75,8 @@ const routes = [
         meta: { title: '轮播图管理' }
       },
       {
-        path: 'recommendations',
-        name: 'AdminRecommendations',
+        path: 'recommendation-models',
+        name: 'AdminRecommendationModels',
         component: () => import('@/views/admin/RecommendationModelsView.vue'),
         meta: { title: '推荐模型管理' }
       },

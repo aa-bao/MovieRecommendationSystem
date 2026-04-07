@@ -1,46 +1,54 @@
 import api from './index'
 
-/**
- * 推荐模型管理API接口
- */
+export const getRecommendationModels = () => {
+  return api.get('/admin/recommendation-models/models')
+}
+
+export const getBestRecommendationCandidate = () => {
+  return api.get('/admin/recommendation-models/training/best-candidate')
+}
+
+export const triggerRecommendationAutoTune = (data = {}) => {
+  return api.post('/admin/recommendation-models/training/auto-tune', data)
+}
+
+export const getRecommendationAutoTuneTask = (taskId) => {
+  return api.get(`/admin/recommendation-models/training/tasks/${taskId}`)
+}
+
+export const getRecommendationTaskStatus = (taskId) => {
+  return api.get(`/admin/recommendation-models/tasks/${taskId}/status`)
+}
+
+export const getRecommendationCurrentTask = () => {
+  return api.get('/admin/recommendation-models/tasks/current')
+}
+
+export const activateRecommendationModel = (modelType) => {
+  return api.put(`/admin/recommendation-models/models/${modelType}/activate`)
+}
+
+export const deleteRecommendationModel = (modelType) => {
+  return api.delete(`/admin/recommendation-models/models/${modelType}`)
+}
+
+export const rebuildRecommendationCache = (data = {}) => {
+  return api.post('/admin/recommendation-models/rebuild-offline', data)
+}
+
+export const runRecommendationInference = (data = {}) => {
+  return api.post('/admin/recommendation-models/infer', data)
+}
 
 export const recommendationAdminApi = {
-  // 获取可用模型列表
-  async getAvailableModels() {
-    const response = await api.get('/admin/recommendations/models')
-    return response
-  },
-
-  // 激活模型
-  async activateModel(modelType) {
-    const response = await api.put(`/admin/recommendations/models/${modelType}/activate`)
-    return response
-  },
-
-  // 触发推荐任务
-  async triggerRecommendationTask(modelType = null) {
-    const params = modelType ? { model_type: modelType } : {}
-    const response = await api.post('/admin/recommendations/tasks/trigger', {}, { params })
-    return response
-  },
-
-  // 获取任务状态
-  async getTaskStatus(taskId) {
-    const response = await api.get(`/admin/recommendations/tasks/${taskId}/status`)
-    return response
-  },
-
-  // 获取当前任务状态
-  async getCurrentTaskStatus() {
-    const response = await api.get('/admin/recommendations/tasks/current')
-    return response
-  },
-
-  // 获取任务历史
-  async getTaskHistory(limit = 10) {
-    const response = await api.get('/admin/recommendations/tasks/history', {
-      params: { limit }
-    })
-    return response
-  }
+  getRecommendationModels,
+  getBestRecommendationCandidate,
+  triggerRecommendationAutoTune,
+  getRecommendationAutoTuneTask,
+  getRecommendationTaskStatus,
+  getRecommendationCurrentTask,
+  activateRecommendationModel,
+  deleteRecommendationModel,
+  rebuildRecommendationCache,
+  runRecommendationInference
 }
