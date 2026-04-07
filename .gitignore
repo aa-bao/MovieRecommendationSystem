@@ -106,3 +106,8 @@ backend/app/models/ml/
 
 AGENT_TEAMS.md
 EXAMPLE_USAGE.md
+
+docs/
+dataAndModel/scripts/model/torch/
+dataAndModel/scripts/02_train/.ipynb_checkpoints/
+dataAndModel/scripts/02_train/*.ipynb

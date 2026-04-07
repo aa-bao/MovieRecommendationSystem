@@ -4,15 +4,13 @@
     <div class="cinema-vignette"></div>
 
     <section class="page-banner">
-      <div class="banner-glow"></div>
       <div class="banner-content">
         <p class="eyebrow">CINEMA ARCHIVE</p>
         <h1 class="page-title">电影大全</h1>
-        <p class="page-subtitle">探索高分经典与当季热门，在暗金影厅中发现下一部想看的电影。</p>
+        <p class="page-subtitle">探索高分经典与当季热门，在个性化影厅中发现下一部想看的电影。</p>
         <div class="banner-meta">
           <span class="meta-pill">共 {{ moviesStore.total || 0 }} 部</span>
           <span class="meta-pill">{{ selectedCategory || '全部类型' }}</span>
-          <span class="meta-pill">评分 ≥ {{ minRating.toFixed(1) }}</span>
         </div>
       </div>
     </section>
@@ -26,8 +24,8 @@
           </div>
         </div>
 
-        <el-row :gutter="20" class="filter-grid">
-          <el-col :xs="24" :sm="24" :md="10" :lg="9">
+        <el-row :gutter="16" class="filter-grid filter-grid-top">
+          <el-col :xs="24" :sm="24" :md="24" :lg="24">
             <div class="search-wrapper">
               <el-input
                 v-model="searchQuery"
@@ -41,13 +39,15 @@
                   <el-icon class="search-icon"><Search /></el-icon>
                 </template>
                 <template #append>
-                  <el-button type="primary" @click="handleSearch" class="search-button">搜索</el-button>
+                  <el-button type="primary" @click="handleSearch" class="search-button">立即搜索</el-button>
                 </template>
               </el-input>
             </div>
           </el-col>
+        </el-row>
 
-          <el-col :xs="24" :sm="12" :md="5" :lg="4">
+        <el-row :gutter="16" class="filter-grid filter-grid-bottom">
+          <el-col :xs="24" :sm="12" :md="6" :lg="5">
             <div class="select-wrapper">
               <el-select
                 v-model="selectedCategory"
@@ -55,13 +55,14 @@
                 clearable
                 @change="handleSearch"
                 class="category-select"
+                style="width: 100%"
               >
                 <el-option v-for="genre in genres" :key="genre" :label="genre" :value="genre" />
               </el-select>
             </div>
           </el-col>
 
-          <el-col :xs="24" :sm="12" :md="5" :lg="4">
+          <el-col :xs="24" :sm="12" :md="6" :lg="5">
             <div class="select-wrapper">
               <el-select
                 v-model="selectedYear"
@@ -69,13 +70,14 @@
                 clearable
                 @change="handleSearch"
                 class="year-select"
+                style="width: 100%"
               >
                 <el-option v-for="year in years" :key="year" :label="year" :value="year" />
               </el-select>
             </div>
           </el-col>
 
-          <el-col :xs="24" :sm="24" :md="4" :lg="7">
+          <el-col :xs="24" :sm="18" :md="9" :lg="11">
             <div class="rating-filter">
               <span class="label">最低评分</span>
               <el-slider
@@ -88,6 +90,12 @@
                 @change="handleSearch"
               />
             </div>
+          </el-col>
+
+          <el-col :xs="24" :sm="6" :md="3" :lg="3">
+            <el-button class="reset-button" @click="searchQuery=''; selectedCategory=''; selectedYear=''; minRating=0; handleSearch()">
+              重置筛选
+            </el-button>
           </el-col>
         </el-row>
       </el-card>
@@ -173,7 +181,7 @@ watch(() => route.query.category, (newCategory) => {
     radial-gradient(1200px 600px at 15% -10%, rgba(212, 175, 55, 0.12), transparent 60%),
     radial-gradient(1000px 500px at 90% -20%, rgba(255, 225, 130, 0.08), transparent 55%),
     linear-gradient(180deg, #0f0f0f 0%, #121212 34%, #101010 100%);
-  padding-top: 80px;
+  padding-top: 30px;
   position: relative;
   overflow: hidden;
 }
@@ -198,24 +206,46 @@ watch(() => route.query.category, (newCategory) => {
 
 .page-banner {
   position: relative;
-  padding: clamp(2.2rem, 4vw, 4rem) var(--space-xl);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
-  backdrop-filter: blur(2px);
+  margin-top: -2px;
+  padding: clamp(0.12rem, 0.45vw, 0.38rem) var(--space-xl) clamp(0.45rem, 1vw, 0.8rem);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
+  background:
+    radial-gradient(70% 120% at 50% -20%, rgba(212, 175, 55, 0.14), transparent 62%),
+    linear-gradient(180deg, rgba(19, 19, 19, 0.95), rgba(15, 15, 15, 0.95));
   z-index: 1;
+  overflow: hidden;
 }
 
-.banner-glow {
+.page-banner::after {
+  content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, rgba(212, 175, 55, 0.08), transparent 40%, rgba(212, 175, 55, 0.06));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.06), transparent);
   pointer-events: none;
 }
 
 .banner-content {
-  max-width: 1520px;
+  max-width: 1280px;
   margin: 0 auto;
+  padding: clamp(0.62rem, 1.2vw, 0.92rem) clamp(0.9rem, 2vw, 1.5rem);
   text-align: center;
   position: relative;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.banner-content::before {
+  content: none;
+}
+
+.banner-content::after {
+  content: none;
 }
 
 .eyebrow {
@@ -226,9 +256,9 @@ watch(() => route.query.category, (newCategory) => {
 }
 
 .page-title {
-  margin: 8px 0 10px;
+  margin: 2px 0 4px;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4.8vw, 3.8rem);
+  font-size: clamp(1.9rem, 4vw, 3.1rem);
   font-weight: 700;
   letter-spacing: 0.06em;
   background: linear-gradient(180deg, #fff3c1 0%, #d4af37 36%, #9a7921 100%);
@@ -241,37 +271,38 @@ watch(() => route.query.category, (newCategory) => {
   margin: 0 auto;
   max-width: 720px;
   color: var(--text-secondary);
-  font-size: clamp(14px, 1.6vw, 18px);
-  line-height: 1.7;
+  font-size: clamp(13px, 1.35vw, 16px);
+  line-height: 1.6;
 }
 
 .banner-meta {
-  margin-top: 16px;
+  margin-top: 6px;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   justify-content: center;
   flex-wrap: wrap;
 }
 
 .meta-pill {
-  font-size: 12px;
+  font-size: 11px;
   color: #e9d9a5;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  background: rgba(26, 26, 26, 0.74);
-  padding: 6px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(24, 24, 24, 0.85);
+  padding: 5px 11px;
   border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 231, 165, 0.08);
 }
 
 .container {
   max-width: 1520px;
   margin: 0 auto;
-  padding: var(--space-3xl) var(--space-xl) var(--space-4xl);
+  padding: var(--space-lg) var(--space-xl) var(--space-4xl);
   position: relative;
   z-index: 1;
 }
 
 .filter-card {
-  margin-bottom: var(--space-3xl);
+  margin-bottom: var(--space-2xl);
   border: 1px solid rgba(212, 175, 55, 0.24);
   background: linear-gradient(180deg, rgba(28, 28, 28, 0.95), rgba(20, 20, 20, 0.96));
   border-radius: 16px;
@@ -320,6 +351,14 @@ watch(() => route.query.category, (newCategory) => {
   row-gap: 14px;
 }
 
+.filter-grid-top {
+  margin-bottom: 10px;
+}
+
+.filter-grid-bottom {
+  align-items: center;
+}
+
 .search-button {
   border: none !important;
   background: linear-gradient(180deg, #f4d579 0%, #d4af37 70%, #b38925 100%) !important;
@@ -338,6 +377,13 @@ watch(() => route.query.category, (newCategory) => {
   gap: 12px;
 }
 
+.reset-button {
+  width: 100%;
+  border: 1px solid rgba(212, 175, 55, 0.38) !important;
+  background: rgba(212, 175, 55, 0.08) !important;
+  color: #f4d579 !important;
+}
+
 .rating-filter .label {
   white-space: nowrap;
   color: var(--text-secondary);
@@ -345,8 +391,9 @@ watch(() => route.query.category, (newCategory) => {
 }
 
 .grid-shell {
-  padding: 4px;
+  padding: 10px 8px 0;
   border-radius: 14px;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.08), rgba(212, 175, 55, 0));
 }
 
 .pagination {
@@ -401,7 +448,7 @@ watch(() => route.query.category, (newCategory) => {
 
 @media (max-width: 992px) {
   .container {
-    padding: var(--space-2xl) var(--space-md) var(--space-3xl);
+    padding: var(--space-md) var(--space-md) var(--space-3xl);
   }
 
   .rating-filter {
@@ -412,8 +459,13 @@ watch(() => route.query.category, (newCategory) => {
 
 @media (max-width: 768px) {
   .page-banner {
-    padding: 2rem var(--space-md);
+    padding: 0.1rem var(--space-md) 0.55rem;
   }
+
+  .banner-content {
+    padding: 0.56rem 0.75rem 0.66rem;
+  }
+
 
   .banner-meta {
     justify-content: flex-start;
@@ -421,6 +473,10 @@ watch(() => route.query.category, (newCategory) => {
 
   .banner-content {
     text-align: left;
+  }
+
+  .filter-grid-top {
+    margin-bottom: 6px;
   }
 }
 </style>

@@ -95,8 +95,6 @@
               <div class="result-list">
                 <div>处理用户数: {{ inferResult.total_users ?? inferResult.users_count ?? '-' }}</div>
                 <div>已处理: {{ inferResult.processed_users ?? '-' }} / {{ inferResult.total_users ?? '-' }}</div>
-                <div>处理电影数: {{ inferResult.movies_count ?? '-' }}</div>
-                <div>总推荐数: {{ inferResult.total_recommendations ?? inferResult.generated_count ?? '-' }}</div>
                 <div>任务ID: {{ inferResult.task_id ?? '-' }}</div>
                 <div>任务状态: {{ inferResult.status ?? '-' }}</div>
                 <div v-if="inferElapsedText">运行耗时: {{ inferElapsedText }}</div>
@@ -339,7 +337,12 @@ const refreshInferTask = async () => {
     const res = await getRecommendationTaskStatus(inferTaskId.value)
     const data = res.data?.data || res.data || {}
     inferResult.value = { ...inferResult.value, ...data }
-    if (['completed', 'failed'].includes(data.status)) inferTaskId.value = ''
+    if (['completed', 'failed'].includes(data.status)) {
+      if (currentTask.value?.task_id === data.task_id) currentTask.value = null
+      inferTaskId.value = ''
+    } else if (data.task_id) {
+      currentTask.value = { ...data }
+    }
   } catch (error) {
     if (Number(error?.response?.status || 0) === 404) {
       inferTaskId.value = ''
@@ -357,6 +360,7 @@ const recoverRunningInferenceTask = async () => {
     if (!data?.task_id || data.status !== 'running') return
     inferTaskId.value = data.task_id
     inferResult.value = { ...inferResult.value, ...data }
+    currentTask.value = { ...data }
   } catch {
     // ignore
   }

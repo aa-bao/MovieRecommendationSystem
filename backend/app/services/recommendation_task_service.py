@@ -42,7 +42,7 @@ class RecommendationTaskService:
     async def run_task(self, task_id: str, top_n: int = 10, model_version: Optional[str] = None, hot_fill: bool = True) -> None:
         async with async_session_factory() as session:
             result = await session.execute(select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id))
-            db_task = result.scalar_one_or_none()
+            db_task = result.scalars().first()
             if db_task is None:
                 raise ValueError(f"Task {task_id} not found")
             db_task.status = TaskStatus.RUNNING
@@ -116,7 +116,7 @@ class RecommendationTaskService:
     async def get_task_status(self, task_id: str) -> Dict[str, Any]:
         async with async_session_factory() as session:
             result = await session.execute(select(DBRecommendationTask).where(DBRecommendationTask.task_id == task_id))
-            db_task = result.scalar_one_or_none()
+            db_task = result.scalars().first()
             if db_task is None:
                 raise ValueError(f"Task {task_id} not found")
             return {
@@ -142,8 +142,9 @@ class RecommendationTaskService:
                     DBRecommendationTask.task_id.like("rec_task_%"),
                 )
                 .order_by(DBRecommendationTask.start_time.desc())
+                .limit(1)
             )
-            db_task = result.scalar_one_or_none()
+            db_task = result.scalars().first()
             if not db_task:
                 return None
             return await self.get_task_status(db_task.task_id)
